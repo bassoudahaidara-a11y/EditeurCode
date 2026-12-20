@@ -127,6 +127,15 @@ class MainActivity : Activity() {
         web.loadUrl("https://appassets.androidplatform.net/app/index.html")
     }
 
+    override fun onPause() {
+        try {
+            if (::web.isInitialized) {
+                web.evaluateJavascript("window.bhSaveNow && window.bhSaveNow()", null)
+            }
+        } catch (_: Exception) {}
+        super.onPause()
+    }
+
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
         web.evaluateJavascript("(window.bhBack ? window.bhBack() : false)") { r ->
