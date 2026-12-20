@@ -11,8 +11,8 @@ android {
         applicationId = "com.bassouda.editeur"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "3.2"
+        versionCode = 7
+        versionName = "3.2.1"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
