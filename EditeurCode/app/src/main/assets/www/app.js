@@ -319,7 +319,7 @@ function say(t, c) {
 }
 $("tt").onclick = () => termOpen(!$("term").classList.contains("on"));
 $("tc").onclick = () => { $("out").innerHTML = ""; };
-const HELP = "help : afficher cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\nmkdir dossier : créer un sous-dossier\ncd dossier : changer de dossier dans le terminal\ncp source destination : copier\nmv source destination : déplacer/renommer\nfind, grep, head, tail, wc : outils de fichiers si présents\npython : exécuter le fichier ouvert\npython fichier.py : exécuter un script\npython -c \"print(2+3)\" : exécuter du code court\npython --version : version Python\npip list : paquets installés\npip install nom : installer un wheel universel\npip uninstall nom : supprimer un paquet\nLes commandes système disponibles dépendent d'Android.\nTape aussi du Python directement, par exemple 2 + 3";
+const HELP = "help : afficher cette aide\nclear : vider le terminal\nhistory : afficher les dernières commandes\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\nmkdir dossier : créer un sous-dossier\ncd dossier : changer de dossier dans le terminal\ncp source destination : copier\nmv source destination : déplacer/renommer\nfind, grep, head, tail, wc : outils de fichiers si présents\npython : exécuter le fichier ouvert\npython fichier.py : exécuter un script\npython -c \"print(2+3)\" : exécuter du code court\npython --version : version Python\npip list : paquets installés\npip install nom : installer un wheel universel\npip uninstall nom : supprimer un paquet\nLes commandes système disponibles dépendent d'Android.\nTape aussi du Python directement, par exemple 2 + 3";
 
 /* ---------- Python natif (CPython embarqué dans Android) ---------- */
 const runtimeInfo = (() => {
@@ -351,7 +351,7 @@ function friendly(type, msg) {
   if (type === "KeyError") return "Cette clé n’existe pas dans le dictionnaire.";
   if (type === "FileNotFoundError") return "Fichier introuvable.";
   if (type === "AttributeError") return "Cet objet n’a pas cette fonction ou cette valeur.";
-  if (type === "ModuleNotFoundError" && (m = msg.match(/No module named '([^'.]+)/))) return "Le module « " + m[1] + " » n’est pas inclus dans cette version de l’application.";
+  if (type === "ModuleNotFoundError" && (m = msg.match(/No module named '([^'.]+)/))) return "Le module « " + m[1] + " » n’est pas disponible. Essaie pip install " + m[1] + " s’il existe en wheel Python universel.";
   if (type === "TimeoutError") return "Ton programme tourne depuis plus de 30 secondes. Il y a peut-être une boucle infinie.";
   if (type === "KeyboardInterrupt") return "Programme arrêté.";
   if (type === "RecursionError") return "Une fonction s’appelle elle-même sans jamais s’arrêter.";
@@ -419,6 +419,7 @@ async function pip(act, args) {
 async function command(c) {
   if (c === "help") { say(HELP); return; }
   if (c === "clear" || c === "cls") { $("out").innerHTML = ""; return; }
+  if (c === "history") { say(commandHistory.length ? commandHistory.join("\\n") : "Aucune commande."); return; }
   const m = c.match(/^(?:python3?\s+-m\s+)?pip3?\s+(install|uninstall|list|freeze)\s*(.*)$/);
   if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
   if (/^python3?\s+(--version|-V)$/.test(c)) {
