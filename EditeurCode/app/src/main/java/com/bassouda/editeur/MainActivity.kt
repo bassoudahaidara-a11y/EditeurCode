@@ -14,6 +14,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     private val importRequestCode = 4107
     private val exportRequestCode = 4108
     private val importZipRequestCode = 4109
+    private val sharedFolderRequestCode = 4110
     private var importProjectName: String? = null
     private var importZipProjectName: String? = null
     private var exportText: String? = null
@@ -75,7 +77,16 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) return
         val uri = data.data!!
-        if (requestCode == importRequestCode) {
+        if (requestCode == sharedFolderRequestCode) {
+            try {
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                contentResolver.takePersistableUriPermission(uri, flags)
+                getSharedPreferences("workspace", MODE_PRIVATE).edit().putString("tree_uri", uri.toString()).apply()
+                val ok = syncAllProjectsToShared()
+                web.evaluateJavascript("window.bhSharedFolderChanged && window.bhSharedFolderChanged()", null)
+                toast(if (ok) "Dossier partagé configuré. Les projets sont visibles dans Mes fichiers/EditeurCode." else "Dossier choisi, mais certains projets n'ont pas pu être copiés.")
+            } catch (e: Exception) { toast("Accès au dossier impossible : ${e.message}") }
+        } else if (requestCode == importRequestCode) {
             val projectName = importProjectName ?: return
             importProjectName = null
             try {
@@ -143,6 +154,7 @@ class MainActivity : Activity() {
                             }
                         }
                     } ?: throw IllegalStateException("Impossible de lire l'archive.")
+                    syncProjectToShared(projectName)
                     runOnUiThread {
                         web.evaluateJavascript("window.bhImportedProject && window.bhImportedProject(${JSONObject.quote(projectName)})", null)
                         toast("Projet importé : $projectName")
@@ -161,6 +173,51 @@ class MainActivity : Activity() {
                 toast("Fichier enregistré.")
             } catch (e: Exception) { toast("Enregistrement impossible : ${e.message}") }
         }
+    }
+
+    private fun sharedTree(): DocumentFile? {
+        val raw = getSharedPreferences("workspace", MODE_PRIVATE).getString("tree_uri", null) ?: return null
+        return try { DocumentFile.fromTreeUri(this, Uri.parse(raw)) } catch (_: Exception) { null }
+    }
+
+    private fun appSharedRoot(): DocumentFile? {
+        val tree = sharedTree() ?: return null
+        return tree.findFile("EditeurCode") ?: tree.createDirectory("EditeurCode")
+    }
+
+    private fun syncAllProjectsToShared(): Boolean {
+        val root = File(filesDir, "projets")
+        var ok = true
+        root.listFiles()?.filter { it.isDirectory }?.forEach { if (!syncProjectToShared(it.name)) ok = false }
+        return ok
+    }
+
+    private fun syncProjectToShared(name: String): Boolean {
+        val source = File(filesDir, "projets/$name")
+        if (!source.isDirectory) return false
+        val shared = appSharedRoot() ?: return getSharedPreferences("workspace", MODE_PRIVATE).getString("tree_uri", null) == null
+        val target = shared.findFile(name)?.takeIf { it.isDirectory } ?: shared.createDirectory(name) ?: return false
+        target.listFiles().forEach { it.delete() }
+        return try {
+            fun copyDirectory(from: File, to: DocumentFile): Boolean {
+                var success = true
+                from.listFiles()?.forEach { item ->
+                    if (item.isDirectory) {
+                        val child = to.findFile(item.name)?.takeIf { it.isDirectory } ?: to.createDirectory(item.name)
+                        if (child == null || !copyDirectory(item, child)) success = false
+                    } else if (item.extension.equals("py", true)) {
+                        val out = to.createFile("text/x-python", item.name)
+                        if (out == null) success = false
+                        else try {
+                            contentResolver.openOutputStream(out.uri, "wt")?.use { stream -> item.inputStream().use { it.copyTo(stream) } }
+                                ?: run { success = false }
+                        } catch (_: Exception) { success = false }
+                    }
+                }
+                success
+            }
+            copyDirectory(source, target)
+        } catch (_: Exception) { false }
     }
 
     private fun displayName(uri: Uri): String? {
@@ -209,6 +266,37 @@ class MainActivity : Activity() {
             } catch (_: Exception) { null }
         }
 
+        @JavascriptInterface fun pickSharedFolder() {
+            runOnUiThread {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, sharedFolderRequestCode)
+            }
+        }
+
+        @JavascriptInterface fun sharedFolderStatus(): String {
+            val raw = getSharedPreferences("workspace", MODE_PRIVATE).getString("tree_uri", null)
+            return if (raw == null) "Aucun dossier partagé sélectionné" else "Dossier partagé configuré · Mes fichiers/EditeurCode"
+        }
+
+        @JavascriptInterface fun exportTextFile(name: String, relative: String) {
+            val file = safePath(name, relative) ?: return
+            if (!file.isFile || !file.extension.equals("py", true)) return
+            try {
+                exportText = file.readText(Charsets.UTF_8)
+                exportName = file.nameWithoutExtension + ".txt"
+                runOnUiThread {
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TITLE, exportName ?: "code.txt")
+                    }
+                    startActivityForResult(intent, exportRequestCode)
+                }
+            } catch (e: Exception) { toast("Export texte impossible : ${e.message}") }
+        }
+
         @JavascriptInterface fun folders(): String {
             val array = JSONArray()
             root.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.forEach { folder ->
@@ -220,12 +308,15 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun createFolder(name: String): Boolean {
             val folder = project(name) ?: return false
-            return !folder.exists() && folder.mkdirs()
+            val created = !folder.exists() && folder.mkdirs()
+            return created && syncProjectToShared(name)
         }
 
         @JavascriptInterface fun deleteFolder(name: String): Boolean {
             val folder = project(name) ?: return false
-            return folder.deleteRecursively()
+            val removed = folder.deleteRecursively()
+            appSharedRoot()?.findFile(name)?.delete()
+            return removed
         }
 
         @JavascriptInterface fun files(name: String): String {
@@ -253,12 +344,15 @@ class MainActivity : Activity() {
             val source = project(oldName) ?: return false
             val target = project(newName) ?: return false
             if (!source.isDirectory || target.exists()) return false
-            return source.renameTo(target)
+            val renamed = source.renameTo(target)
+            if (renamed) { appSharedRoot()?.findFile(oldName)?.delete(); syncProjectToShared(newName) }
+            return renamed
         }
 
         @JavascriptInterface fun createDir(name: String, relative: String): Boolean {
             val target = safePath(name, relative) ?: return false
-            return !target.exists() && target.mkdirs()
+            val created = !target.exists() && target.mkdirs()
+            return created && syncProjectToShared(name)
         }
 
         @JavascriptInterface fun read(name: String, relative: String): String {
@@ -270,20 +364,22 @@ class MainActivity : Activity() {
         @JavascriptInterface fun write(name: String, relative: String, content: String): Boolean {
             val file = safePath(name, relative) ?: return false
             if (!file.extension.equals("py", true) || content.length > 2_000_000) return false
-            return try { file.parentFile?.mkdirs(); file.writeText(content, Charsets.UTF_8); true }
+            return try { file.parentFile?.mkdirs(); file.writeText(content, Charsets.UTF_8); syncProjectToShared(name) }
             catch (_: Exception) { false }
         }
 
         @JavascriptInterface fun deleteFile(name: String, relative: String): Boolean {
             val file = safePath(name, relative) ?: return false
-            return if (file.isDirectory) file.deleteRecursively() else file.delete()
+            val removed = if (file.isDirectory) file.deleteRecursively() else file.delete()
+            if (removed) syncProjectToShared(name)
+            return removed
         }
 
         @JavascriptInterface fun renameFile(name: String, oldName: String, newName: String): Boolean {
             val source = safePath(name, oldName) ?: return false
             val target = safePath(name, newName) ?: return false
             if (!source.exists() || target.exists()) return false
-            return try { target.parentFile?.mkdirs(); source.renameTo(target) } catch (_: Exception) { false }
+            return try { target.parentFile?.mkdirs(); val moved = source.renameTo(target); if (moved) syncProjectToShared(name); moved } catch (_: Exception) { false }
         }
 
         @JavascriptInterface fun exportFile(name: String, relative: String) {
