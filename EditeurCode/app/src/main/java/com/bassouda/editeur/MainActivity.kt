@@ -146,6 +146,7 @@ class MainActivity : Activity() {
     // Pont entre la page et le stockage du téléphone : de vrais dossiers et de vrais fichiers.
     private inner class Bridge {
         private val root = File(filesDir, "projets")
+        private val shellDirs = mutableMapOf<String, File>()
         private val nomValide = Regex("^[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,59}$")
 
         init {
@@ -199,6 +200,7 @@ class MainActivity : Activity() {
         fun deleteFolder(nom: String): Boolean {
             val d = dossierDe(nom) ?: return false
             try { python.callAttr("reset_session", d.absolutePath) } catch (_: Exception) {}
+            shellDirs.remove(nom)
             return d.deleteRecursively()
         }
 
@@ -277,15 +279,34 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        @Synchronized
         fun shell(command: String, dossier: String): String {
             val d = dossierDe(dossier) ?: return JSONObject().put("exitCode", 2).put("output", "Dossier invalide").toString()
             if (command.isBlank() || command.length > 1000 || command.contains('\u0000')) {
                 return JSONObject().put("exitCode", 2).put("output", "Commande vide ou trop longue").toString()
             }
+            val current = shellDirs[dossier]?.takeIf { it.isDirectory } ?: d
+            val trimmed = command.trim()
+            if (trimmed == "cd" || trimmed.startsWith("cd ")) {
+                val targetName = trimmed.removePrefix("cd").trim().trim('"', '\'').ifEmpty { "." }
+                return try {
+                    val target = File(current, targetName).canonicalFile
+                    val base = d.canonicalFile
+                    val allowed = target.path == base.path || target.path.startsWith(base.path + File.separator)
+                    if (!allowed || !target.isDirectory) {
+                        JSONObject().put("exitCode", 1).put("output", "Dossier introuvable ou hors du projet.").toString()
+                    } else {
+                        shellDirs[dossier] = target
+                        JSONObject().put("exitCode", 0).put("output", target.path).toString()
+                    }
+                } catch (e: Exception) {
+                    JSONObject().put("exitCode", 1).put("output", e.message ?: "Chemin invalide").toString()
+                }
+            }
             val output = File(cacheDir, "terminal_${System.nanoTime()}.txt")
             return try {
                 val process = ProcessBuilder("/system/bin/sh", "-c", command)
-                    .directory(d)
+                    .directory(current)
                     .redirectErrorStream(true)
                     .redirectOutput(output)
                     .start()
