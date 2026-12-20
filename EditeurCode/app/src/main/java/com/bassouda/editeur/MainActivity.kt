@@ -163,9 +163,10 @@ class MainActivity : Activity() {
                         "    print(\"Ligne\", i + 1)\n"
                 )
                 File(ex, "test.py").writeText(
-                    "nom = \"Bassouda\"\n" +
-                        "if nom == \"Bassouda\"\n" +
-                        "    print(\"Bienvenue)\n"
+                    "def carre(n):\n" +
+                        "    return n * n\n\n" +
+                        "for n in range(1, 6):\n" +
+                        "    print(n, \"au carré =\", carre(n))\n"
                 )
             }
         }
