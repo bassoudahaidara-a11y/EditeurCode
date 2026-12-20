@@ -8,5 +8,5 @@ test("definitions",()=>assert.equal(E.definitions("def f():\n pass\nclass A:\n p
 test("local completion",()=>assert.ok(E.complete("ma_variable = 1\nma",19).some(x=>x.label==="ma_variable")));
 test("module member completion",()=>assert.ok(E.complete("import math\nmath.s",18).some(x=>x.label==="sqrt")));
 test("documentation",()=>assert.match(E.documentation("print"),/affiche/));
-test("indent formatter",()=>assert.equal(E.formatIndent("if x:\nprint(x)"),"if x:\n    print(x)"));
+test("indent formatter preserves nesting and expands tabs",()=>assert.equal(E.formatIndent("if x:\n\tprint(x)  \n    return"),"if x:\n    print(x)\n    return"));
 test("duplicate definitions",()=>assert.ok(E.analyze("def f():\n pass\ndef f():\n pass").some(x=>x.message.includes("répétée"))));
