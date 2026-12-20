@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mon éditeur</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L6 13h5l-1 8 7-10h-5z"/></symbol>
+<symbol id="i-fo" viewBox="0 0 24 24"><path d="M3 8a3 3 0 013-3h3l2 2h5a3 3 0 013 3v7a3 3 0 01-3 3H6a3 3 0 01-3-3z"/></symbol>
+<symbol id="i-fp" viewBox="0 0 24 24"><path d="M3 8a3 3 0 013-3h3l2 2h5a3 3 0 013 3v7a3 3 0 01-3 3H6a3 3 0 01-3-3z"/><path d="M12 10.5v5M9.5 13h5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+<symbol id="i-dn" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <section id="home" class="screen on">
+    <h1>Mon éditeur de code</h1>
+    <p>Écris du Python, même sans internet.</p>
+    <button class="big pri" id="nw"><span class="ci"><svg class="i"><use href="#i-fp"/></svg></span><span><b>Nouveau dossier</b><small>Commence un projet vide</small></span></button>
+    <button class="big" id="op"><span class="ci"><svg class="i"><use href="#i-fo"/></svg></span><span><b>Ouvrir un dossier</b><small>Retrouve ce que tu as déjà créé</small></span></button>
+    <h2 id="rh">Tes dossiers</h2>
+    <div id="rc"></div>
+    <p id="pys" class="mt">Python : en préparation…</p>
+  </section>
+
+  <section id="ws" class="screen">
+    <header class="bar">
+      <button class="ib" id="bk" aria-label="Retour à l’accueil"><svg class="i"><use href="#i-back"/></svg></button>
+      <button class="ib" id="mn" aria-label="Fichiers et réglages"><svg class="i"><use href="#i-menu"/></svg></button>
+      <span id="fname"></span>
+      <button class="pill" id="run"><svg class="i"><use href="#i-bolt"/></svg>Exécuter</button>
+    </header>
+    <div id="tabs"></div>
+    <div id="ed">
+      <pre id="gut" class="mono"></pre>
+      <div id="wrap">
+        <pre id="hl" class="mono"></pre>
+        <textarea id="ta" class="mono" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Code"></textarea>
+      </div>
+    </div>
+    <div id="keys"></div>
+    <div id="pp"></div>
+    <div id="term" class="mono">
+      <div class="th"><b>Terminal</b><button class="btn" id="tc">Vider</button></div>
+      <div id="out"></div>
+      <div class="cr"><span>$</span><input id="cmd" class="mono" placeholder="help, python, pip install…" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Commande"></div>
+    </div>
+    <div id="tbar">
+      <button id="tt"><span id="tl">Terminal</span><svg class="i" id="ta-i"><use href="#i-up"/></svg></button>
+      <button id="st"><span class="dot"></span><span id="stx">Aucun problème</span></button>
+    </div>
+  </section>
+</div>
+
+<div id="dr"><div class="bd" id="db"></div><div class="pn"><div class="seg" id="sg"></div><div id="dc"></div></div></div>
+<div id="md"><div class="sh"><h3 id="mt"></h3><input id="mi" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Nom"><div class="ac"><button class="btn" id="mx">Annuler</button><button class="btn on" id="mo">Créer</button></div></div></div>
+
+<script src="pyodide/pyodide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
