@@ -169,6 +169,28 @@ const MODULE_MEMBERS={
   sympy:["Eq","Symbol","diff","factor","integrate","limit","solve","simplify"]
 };
 const BUILTIN_SET=new Set(BUILTINS);
+const BUILTIN_SIGNATURES={
+  print:"print(*objets, sep=' ', end='\\n')",
+  input:"input(invitation='')",
+  range:"range(debut, fin, pas)",
+  len:"len(objet)",
+  int:"int(valeur)",
+  float:"float(valeur)",
+  str:"str(objet)",
+  list:"list(iterable)",
+  dict:"dict()",
+  open:"open(fichier, mode='r', encoding=...)",
+  enumerate:"enumerate(iterable, start=0)",
+  zip:"zip(*iterables)",
+  sum:"sum(iterable, debut=0)",
+  sorted:"sorted(iterable, key=None, reverse=False)",
+  min:"min(iterable)",
+  max:"max(iterable)",
+  abs:"abs(nombre)",
+  round:"round(nombre, ndigits=None)",
+  isinstance:"isinstance(objet, classe)",
+  type:"type(objet)"
+};
 function syntaxHighlight(source){
   const lines=source.split("\n");let triple=null;
   const out=lines.map((line,index)=>{
@@ -208,22 +230,24 @@ function syntaxHighlight(source){
 }
 function activeLineNumber(){const p=editor.selectionStart;return editor.value.slice(0,p).split("\n").length;}
 function basicDiagnostics(source){
-  const out=[],lines=source.split("\n");let stack=[],quote=null,triple=null;
+  const out=[],lines=source.split("\n");let stack=[],quote=null,triple=null,previousBlock=null;
   lines.forEach((line,i)=>{
-    let comment=false;
     for(let j=0;j<line.length;j++){
-      const c=line[j],three=line.slice(j,j+3);
+      const ch=line[j],three=line.slice(j,j+3);
       if(triple){if(three===triple){triple=null;j+=2;}continue;}
-      if(quote){if(c==="\\"){j++;continue;}if(c===quote)quote=null;continue;}
+      if(quote){if(ch==="\\"){j++;continue;}if(ch===quote)quote=null;continue;}
       if(three==='"""'||three==="'''"){triple=three;j+=2;continue;}
-      if(c==="#" ){comment=true;break;}
-      if(c==="'"||c==='"'){quote=c;continue;}
-      if("([{".includes(c))stack.push({c,line:i+1});
-      if(")]}".includes(c)){const expected={")":"(","]":"[","}":"{"}[c];if(!stack.length||stack[stack.length-1].c!==expected)out.push({line:i+1,message:"Symbole fermant sans ouverture correspondante."});else stack.pop();}
+      if(ch==="#")break;
+      if(ch==="'"||ch==='"'){quote=ch;continue;}
+      if("([{".includes(ch))stack.push({c:ch,line:i+1});
+      if(")]}".includes(ch)){const expected={")":"(","]":"[","}":"{"}[ch];if(!stack.length||stack[stack.length-1].c!==expected)out.push({line:i+1,message:"Symbole fermant sans ouverture correspondante."});else stack.pop();}
     }
-    const t=line.trim();
-    if(/^(if|elif|else|for|while|def|class|try|except|finally|with)\b/.test(t)&&!t.endsWith(":")&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
-    if(/^(def|class|if|elif|for|while|try|with)\s*:?\s*$/.test(t))out.push({line:i+1,message:"Cette instruction est incomplète."});
+    const t=line.trim(),indent=(line.match(/^[ \t]*/)||[""])[0].length;
+    if(!t||t.startsWith("#"))return;
+    if(previousBlock&&indent<=previousBlock.indent)out.push({line:i+1,message:"Cette ligne devrait probablement être indentée après l'instruction précédente."});
+    if(/^(async\s+def|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(t)&&!t.endsWith(":")&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
+    if(/^(def|class|if|elif|for|while|try|with|match)\s*:?\s*$/.test(t))out.push({line:i+1,message:"Cette instruction est incomplète."});
+    previousBlock=t.endsWith(":")?{indent}:null;
   });
   stack.forEach(x=>out.push({line:x.line,message:"Symbole « "+x.c+" » non fermé."}));
   if(quote||triple)out.push({line:lines.length,message:"Chaîne de caractères non terminée."});
@@ -235,12 +259,19 @@ function renderEditor(){
   $("gutter").textContent=lines.map((_,i)=>i+1).join("\n")+"\n";
   diagnosticsList=basicDiagnostics(source);
   const diag=$("diagnostics");
-  if(diagnosticsList.length){diag.hidden=false;diag.innerHTML=diagnosticsList.slice(0,8).map(d=>'<div>Ligne '+d.line+' · '+esc(d.message)+'</div>').join("");}
-  else{diag.hidden=true;diag.innerHTML="";}
+  if(diagnosticsList.length){
+    diag.hidden=false;
+    diag.innerHTML=diagnosticsList.slice(0,8).map(d=>'<button class="diagnostic-item" data-line="'+d.line+'">Ligne '+d.line+' · '+esc(d.message)+'</button>').join("");
+  }else{diag.hidden=true;diag.innerHTML="";}
   setStatus(diagnosticsList.length?diagnosticsList.length+" avertissement(s) · vérification visuelle":"Python · prêt");
   syncScroll();
 }
 function syncScroll(){$("highlight").style.transform="translate("+(-editor.scrollLeft)+"px,"+(-editor.scrollTop)+"px)";$("gutter").scrollTop=editor.scrollTop;}
+$("diagnostics").addEventListener("click",e=>{
+  const item=e.target.closest("[data-line]");if(!item)return;
+  const targetLine=Number(item.dataset.line),start=editor.value.split("\\n").slice(0,targetLine-1).join("\\n").length+(targetLine>1?1:0);
+  editor.focus();editor.setSelectionRange(start,start);editor.scrollTop=Math.max(0,(targetLine-2)*parseFloat(getComputedStyle(editor).lineHeight));refreshCursor();
+});
 function updatePosition(){
   const before=editor.value.slice(0,editor.selectionStart),row=before.split("\n");
   $("position").textContent="Ln "+row.length+", Col "+(row[row.length-1].length+1);
@@ -263,7 +294,7 @@ function findCompletions(){
   if(/\bfrom\s+[\w.]+\s+import\s+\w*$/.test(line))return [];
   Object.keys(SNIPPETS).forEach(x=>add(x,"modèle","Structure Python",SNIPPETS[x]));
   KEYWORDS.forEach(x=>add(x,"mot-clé","Python"));
-  BUILTINS.forEach(x=>add(x,"fonction","Fonction intégrée"));
+  BUILTINS.forEach(x=>add(x,"fonction",BUILTIN_SIGNATURES[x]||"Fonction intégrée"));
   MODULES.forEach(x=>add(x,"module","Module Python"));
   const seen=new Set();(editor.value.match(/[A-Za-z_]\w*/g)||[]).forEach(x=>{if(!seen.has(x)){seen.add(x);add(x,"local","Dans ton code");}});
   return pool.slice(0,35);
