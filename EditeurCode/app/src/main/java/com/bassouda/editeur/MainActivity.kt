@@ -175,6 +175,26 @@ class MainActivity : Activity() {
             return array.toString()
         }
 
+        @JavascriptInterface fun entries(name: String): String {
+            val array = JSONArray()
+            val folder = project(name) ?: return array.toString()
+            folder.walkTopDown().forEach { item ->
+                if (item == folder) return@forEach
+                val relative = item.relativeTo(folder).invariantSeparatorsPath
+                if (item.isDirectory || (item.isFile && item.extension.equals("py", true))) {
+                    array.put(JSONObject().put("path", relative).put("dir", item.isDirectory))
+                }
+            }
+            return array.toString()
+        }
+
+        @JavascriptInterface fun renameFolder(oldName: String, newName: String): Boolean {
+            val source = project(oldName) ?: return false
+            val target = project(newName) ?: return false
+            if (!source.isDirectory || target.exists()) return false
+            return source.renameTo(target)
+        }
+
         @JavascriptInterface fun createDir(name: String, relative: String): Boolean {
             val target = safePath(name, relative) ?: return false
             return !target.exists() && target.mkdirs()
