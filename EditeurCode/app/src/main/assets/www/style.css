@@ -13,3 +13,5 @@
 @media(min-width:700px){.home-screen{padding-top:50px}.mono{font-size:16px}.gutter{width:58px}.code-layer,.code-input{padding-left:20px}.topbar{padding:0 16px}}
 
 .python-tools{display:flex;gap:6px;overflow-x:auto;flex:none;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}.python-tools button{flex:none;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:11px;color:var(--text)}.python-tools button:active{border-color:var(--accent);color:var(--accent)}.diagnostic-item.warning{color:var(--yellow)}
+
+.diagnostic-item.info{color:var(--muted)}.diagnostic-item.warning{color:var(--yellow)}.tab-dirty .tab-open::after{content:' •';color:var(--yellow)}.python-tools button{white-space:nowrap}
