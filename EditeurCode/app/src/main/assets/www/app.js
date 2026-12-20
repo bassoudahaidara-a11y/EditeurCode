@@ -162,6 +162,8 @@ $("closeDrawer").onclick=closeDrawer;$("drawerShade").onclick=closeDrawer;
 $("createFile").onclick=()=>promptAction("Nouveau fichier Python","main.py","Tu peux aussi écrire un chemin, par exemple outils/calcul.py.",createNewFile);
 $("createFolder").onclick=()=>promptAction("Nouveau dossier","outils","Crée un sous-dossier dans le projet.",createNewFolder);
 $("exportFile").onclick=()=>{saveCurrent();A.exportFile(project,currentFile);closeDrawer();};
+$("exportTextFile").onclick=()=>{if(saveCurrent())A.exportTextFile(project,currentFile);closeDrawer();};
+$("selectSharedFolder").onclick=()=>A.pickSharedFolder();
 $("importFile").onclick=()=>{A.importFile(project);closeDrawer();};
 $("exportProject").onclick=()=>{saveCurrent();A.shareProject(project);closeDrawer();};
 
@@ -416,6 +418,7 @@ $("fontUp").onclick=()=>{fontSize=Math.min(22,fontSize+1);document.documentEleme
 $("themeToggle").onclick=()=>{theme=theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;A.setTheme(theme==="light");try{localStorage.setItem("editeur.theme",theme);}catch(e){}};
 window.bhSaveNow=saveCurrent;
 window.bhRefreshProjects=refreshProjects;
+window.bhSharedFolderChanged=()=>{refreshProjects();$("sharedFolderStatus").textContent=A.sharedFolderStatus();setStatus("Dossier partagé synchronisé.");};
 window.bhImportedProject=name=>{
   refreshProjects();openProject(name);setStatus("Projet importé · "+name);
 };
@@ -434,6 +437,7 @@ document.documentElement.dataset.theme=theme;
 document.documentElement.style.setProperty("--font",fontSize+"px");
 try{A.setTheme(theme==="light");}catch(e){}
 refreshProjects();
+try{$("sharedFolderStatus").textContent=A.sharedFolderStatus();}catch(e){}
 
 
 function basicDiagnostics(source){return window.PythonEditorEngine.analyze(source);}
