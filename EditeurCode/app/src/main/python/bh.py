@@ -12,6 +12,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import traceback
 import urllib.parse
 import urllib.request
@@ -85,7 +86,16 @@ def _execute(source, filename, folder, mode="exec"):
     out, err = io.StringIO(), io.StringIO()
     namespace = _session(folder)
     namespace["__file__"] = filename
+    started = time.monotonic()
+    previous_trace = sys.gettrace()
+
+    def execution_guard(frame, event, arg):
+        if event == "line" and time.monotonic() - started > 30:
+            raise TimeoutError("Durée maximale de 30 secondes dépassée.")
+        return execution_guard
+
     try:
+        sys.settrace(execution_guard)
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             if mode == "repl":
                 try:
@@ -107,6 +117,8 @@ def _execute(source, filename, folder, mode="exec"):
             result["stderr"] += "Programme terminé avec le code : " + str(exc.code)
     except BaseException as exc:
         result = {"ok": False, "stdout": out.getvalue(), "stderr": err.getvalue(), "error": _error(exc)}
+    finally:
+        sys.settrace(previous_trace)
     return json.dumps(result, ensure_ascii=False)
 
 
