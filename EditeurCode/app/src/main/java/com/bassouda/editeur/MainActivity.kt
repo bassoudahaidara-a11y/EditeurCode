@@ -16,13 +16,18 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import androidx.webkit.WebViewAssetLoader
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private lateinit var python: com.chaquo.python.PyObject
 
     private val mimes = mapOf(
         "html" to "text/html",
@@ -56,6 +61,12 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (!Python.isStarted()) {
+            Python.start(AndroidPlatform(this))
+        }
+        python = Python.getInstance().getModule("bh")
+        python.callAttr("set_input_provider", PythonInputProvider(this))
 
         web = WebView(this)
         setContentView(web)
@@ -173,6 +184,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun deleteFolder(nom: String): Boolean {
             val d = dossierDe(nom) ?: return false
+            try { python.callAttr("reset_session", d.absolutePath) } catch (_: Exception) {}
             return d.deleteRecursively()
         }
 
@@ -204,6 +216,50 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        @Synchronized
+        fun pythonRun(dossier: String, nom: String, source: String): String {
+            val d = dossierDe(dossier) ?: return "{\"ok\":false,\"error\":{\"type\":\"FileError\",\"message\":\"Dossier invalide\"}}"
+            val f = fichier(dossier, nom) ?: return "{\"ok\":false,\"error\":{\"type\":\"FileError\",\"message\":\"Nom de fichier invalide\"}}"
+            return try {
+                d.mkdirs()
+                f.writeText(source)
+                python.callAttr("run_source", source, nom, d.absolutePath).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", JSONObject().put("type", "RuntimeError").put("message", e.message ?: "Erreur Python")).toString()
+            }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun pythonRepl(dossier: String, ligne: String): String {
+            val d = dossierDe(dossier) ?: return "{\"ok\":false,\"error\":{\"type\":\"FileError\",\"message\":\"Dossier invalide\"}}"
+            return try {
+                d.mkdirs()
+                python.callAttr("repl", ligne, d.absolutePath).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", JSONObject().put("type", "RuntimeError").put("message", e.message ?: "Erreur Python")).toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun pythonCheck(source: String, nom: String): String {
+            return try { python.callAttr("check_syntax", source, nom).toString() }
+            catch (e: Exception) { "{\"ok\":true}" }
+        }
+
+        @JavascriptInterface
+        fun pythonInfo(): String {
+            return try { python.callAttr("runtime_info").toString() }
+            catch (e: Exception) { "{}" }
+        }
+
+        @JavascriptInterface
+        fun pythonPackages(): String {
+            return try { python.callAttr("installed_packages").toString() }
+            catch (e: Exception) { "[]" }
+        }
+
+        @JavascriptInterface
         fun share(dossier: String, nom: String) {
             val texte = read(dossier, nom)
             runOnUiThread {
@@ -227,5 +283,35 @@ class MainActivity : Activity() {
                 window.decorView.systemUiVisibility = f
             }
         }
+    }
+}
+
+
+/** Dialog bridge used by Python's built-in input() function. */
+class PythonInputProvider(private val activity: Activity) {
+    fun readInput(prompt: String): String? {
+        val answer = AtomicReference<String?>(null)
+        val latch = CountDownLatch(1)
+        activity.runOnUiThread {
+            val field = EditText(activity)
+            field.setSingleLine()
+            val dialog = AlertDialog.Builder(activity)
+                .setTitle("Saisie Python")
+                .setMessage(prompt.ifBlank { "Ton programme demande une valeur :" })
+                .setView(field)
+                .setPositiveButton("Valider") { _, _ ->
+                    answer.set(field.text.toString())
+                    latch.countDown()
+                }
+                .setNegativeButton("Annuler") { _, _ ->
+                    latch.countDown()
+                }
+                .create()
+            dialog.setOnCancelListener { latch.countDown() }
+            dialog.show()
+            field.requestFocus()
+        }
+        latch.await()
+        return answer.get()
     }
 }
