@@ -324,7 +324,10 @@ class MainActivity : Activity() {
                 pendingImportName = nom
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/zip"
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                        "application/zip", "application/x-zip-compressed", "application/octet-stream"
+                    ))
                 }
                 startActivityForResult(intent, importRequestCode)
             }
