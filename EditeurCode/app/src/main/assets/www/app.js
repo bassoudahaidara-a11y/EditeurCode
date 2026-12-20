@@ -427,8 +427,19 @@ async function command(c) {
     say("Supprimé : " + rm[1], "ok");
     return;
   }
-  const echo = c.match(/^echo\s+(.+)$/);
-  if (echo) { say(echo[1]); return; }
+  const shellCommand = /^(pwd|ls|dir|cat|touch|rm|mkdir|cp|mv|find|grep|head|tail|wc|echo|printf|date|whoami|uname|env|which|stat|du|df|sort|uniq|cut|tr|sed|awk|chmod|test|file|tree|xargs|tar|zip|unzip|sh)(\s|$)/.test(c);
+  if (shellCommand) {
+    try {
+      const result = JSON.parse(A.shell(c, fold));
+      if (result.output) result.output.replace(/\n$/, "").split("\n").forEach(line => say(line, result.exitCode === 0 ? "" : "err"));
+      if (result.timedOut) say("Commande arrêtée pour éviter de bloquer l'application.", "err");
+      else if (result.exitCode !== 0) say("Code de sortie : " + result.exitCode, "dim");
+      files = JSON.parse(A.files(fold));
+      if (!files.includes(cur) && files.length) openFile(files[0]);
+      renderTabs();
+    } catch (e) { say("Erreur du terminal Android : " + e.message, "err"); }
+    return;
+  }
   displayPythonResult(A.pythonRepl(fold, c));
 }
 $("cmd").addEventListener("keydown", async e => {
