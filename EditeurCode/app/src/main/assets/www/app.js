@@ -215,7 +215,7 @@ function syntaxHighlight(source){
       const word=rest.match(/^[A-Za-z_]\w*/);
       if(word){
         const w=word[0],after=line.slice(i+w.length),before=line.slice(0,i);
-        let cls=KEYWORDS.has(w)?"tok-key":BUILTIN_SET.has(w)?"tok-builtin":/^\s*\(/.test(after)?"tok-func":/^\s*=/.test(after)&&/^[A-Z]/.test(w)?"tok-class":"";
+        let cls=KEYWORDS.has(w)?"tok-key":BUILTIN_SET.has(w)?"tok-builtin":/^\s*\(/.test(after)||/\bdef\s+$/.test(before)?"tok-func":/\bclass\s+$/.test(before)?"tok-class":/^\s*=/.test(after)&&/^[A-Z]/.test(w)?"tok-class":"";
         html+=cls?'<span class="'+cls+'">'+esc(w)+'</span>':esc(w);i+=w.length;continue;
       }
       html+=esc(ch);i++;
