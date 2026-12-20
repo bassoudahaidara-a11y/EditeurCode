@@ -419,7 +419,7 @@ async function pip(act, args) {
 async function command(c) {
   if (c === "help") { say(HELP); return; }
   if (c === "clear" || c === "cls") { $("out").innerHTML = ""; return; }
-  if (c === "history") { say(commandHistory.length ? commandHistory.join("\\n") : "Aucune commande."); return; }
+  if (c === "history") { say(commandHistory.length ? commandHistory.join("\n") : "Aucune commande."); return; }
   const m = c.match(/^(?:python3?\s+-m\s+)?pip3?\s+(install|uninstall|list|freeze)\s*(.*)$/);
   if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
   if (/^python3?\s+(--version|-V)$/.test(c)) {
