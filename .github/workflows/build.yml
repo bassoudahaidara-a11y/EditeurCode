@@ -1,4 +1,4 @@
-name: Build APK
+name: Validate and build EditeurCode
 
 on:
   workflow_dispatch:
@@ -18,7 +18,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Validate Python, JavaScript and XML
+      - name: Verify source-only editor
+        working-directory: EditeurCode
+        run: |
+          test ! -f app/src/main/python/bh.py
+          ! grep -R -E 'com\.chaquo\.python|Python\.start|pythonRun|pythonRepl|pythonInstallPackage' app/src/main app/build.gradle.kts build.gradle.kts
+          ! grep -q 'android.permission.INTERNET' app/src/main/AndroidManifest.xml
+          ! grep -E -q 'id="(term|cmd|run)"|Terminal|Exécuter' app/src/main/assets/www/index.html
+      - name: Validate JavaScript and XML
         working-directory: EditeurCode
         run: |
           node --check app/src/main/assets/www/app.js
