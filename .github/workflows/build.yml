@@ -1,6 +1,8 @@
 name: Validate and build EditeurCode
 
 on:
+  push:
+    branches: [ master ]
   workflow_dispatch:
 
 jobs:
