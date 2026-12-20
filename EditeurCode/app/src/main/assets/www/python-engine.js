@@ -22,7 +22,7 @@ set:"add clear copy difference discard intersection isdisjoint issubset issupers
 tuple:"count index"
 };
 const DOC={
-print:"print(*objects, sep=' ', end='\\\\n', file=None, flush=False)\\nAffiche des objets dans la sortie standard.",
+print:"print(*objects, sep=' ', end='\\n', file=None, flush=False)\\nAffiche des objets dans la sortie standard.",
 input:"input(prompt='')\\nAffiche une invitation facultative et renvoie le texte saisi sous forme de chaîne.",
 range:"range(stop) ou range(start, stop, step=1)\\nProduit une suite d'entiers. La borne stop est exclue.",
 len:"len(s)\\nRenvoie le nombre d'éléments d'un objet.",
