@@ -423,4 +423,6 @@ window.bhBack=()=>{
   return false;
 };
 document.documentElement.dataset.theme=theme;
+document.documentElement.style.setProperty("--font",fontSize+"px");
+try{A.setTheme(theme==="light");}catch(e){}
 refreshProjects();
