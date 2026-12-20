@@ -23,6 +23,28 @@ _input_provider = None
 _package_root = None
 _original_input = builtins.input
 MAX_WHEEL_SIZE = 20 * 1024 * 1024
+MAX_OUTPUT_CHARS = 200_000
+
+
+class _LimitedOutput(io.StringIO):
+    def __init__(self):
+        super().__init__()
+        self.truncated = False
+
+    def write(self, value):
+        current = len(super().getvalue())
+        remaining = max(0, MAX_OUTPUT_CHARS - current)
+        if remaining:
+            super().write(value[:remaining])
+        if len(value) > remaining:
+            self.truncated = True
+        return len(value)
+
+    def getvalue(self):
+        value = super().getvalue()
+        if self.truncated:
+            value += "\\n[Sortie limitée à 200 000 caractères.]"
+        return value
 
 
 def set_input_provider(provider):
@@ -83,7 +105,7 @@ def _error(exc):
 
 
 def _execute(source, filename, folder, mode="exec"):
-    out, err = io.StringIO(), io.StringIO()
+    out, err = _LimitedOutput(), _LimitedOutput()
     namespace = _session(folder)
     namespace["__file__"] = filename
     started = time.monotonic()
@@ -280,5 +302,10 @@ def uninstall_package(name, root):
 
 
 def reset_session(folder):
-    _sessions.pop(os.path.abspath(folder), None)
+    path = os.path.abspath(folder)
+    _sessions.pop(path, None)
+    try:
+        sys.path.remove(path)
+    except ValueError:
+        pass
     return True
