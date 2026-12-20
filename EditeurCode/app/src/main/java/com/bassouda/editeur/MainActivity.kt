@@ -273,6 +273,20 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        @Synchronized
+        fun pythonCode(dossier: String, source: String): String {
+            val d = dossierDe(dossier) ?: return "{\"ok\":false,\"error\":{\"type\":\"FileError\",\"message\":\"Dossier invalide\"}}"
+            return try {
+                d.mkdirs()
+                python.callAttr("run_source", source, "<commande>", d.absolutePath).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false)
+                    .put("error", JSONObject().put("type", "RuntimeError")
+                        .put("message", e.message ?: "Erreur Python")).toString()
+            }
+        }
+
+        @JavascriptInterface
         fun pythonCheck(source: String, nom: String): String {
             return try { python.callAttr("check_syntax", source, nom).toString() }
             catch (e: Exception) { "{\"ok\":true}" }
