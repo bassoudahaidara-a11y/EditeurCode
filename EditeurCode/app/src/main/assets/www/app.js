@@ -276,7 +276,7 @@ function renderEditor(){
     diag.hidden=false;
     diag.innerHTML=diagnosticsList.slice(0,8).map(d=>'<button class="diagnostic-item" data-line="'+d.line+'">Ligne '+d.line+' · '+esc(d.message)+'</button>').join("");
   }else{diag.hidden=true;diag.innerHTML="";}
-  setStatus(diagnosticsList.length?diagnosticsList.length+" avertissement(s) · vérification visuelle":"Python · prêt");
+  setStatus(diagnosticsList.length?diagnosticsList.length+" avertissement(s) · vérification visuelle":dirty?"Modifications non enregistrées":"Python · prêt");
   syncScroll();
 }
 function syncScroll(){$("highlight").style.transform="translate("+(-editor.scrollLeft)+"px,"+(-editor.scrollTop)+"px)";$("gutter").scrollTop=editor.scrollTop;}
