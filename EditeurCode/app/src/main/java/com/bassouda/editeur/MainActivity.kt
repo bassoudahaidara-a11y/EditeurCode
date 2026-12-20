@@ -70,6 +70,7 @@ class MainActivity : Activity() {
             Python.start(AndroidPlatform(this))
         }
         python = Python.getInstance().getModule("bh")
+        python.callAttr("set_storage_root", filesDir.absolutePath)
         python.callAttr("set_input_provider", PythonInputProvider(this))
 
         web = WebView(this)
