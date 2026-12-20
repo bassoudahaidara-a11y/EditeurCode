@@ -102,6 +102,7 @@ class MainActivity : Activity() {
                 contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
                     target.writeText(it.readText())
                 } ?: throw IllegalStateException("Impossible de lire le fichier.")
+                syncProjectToShared(projectName)
                 web.evaluateJavascript("window.bhImportedFile && window.bhImportedFile(${JSONObject.quote(target.name)})", null)
                 toast("Fichier importé : ${target.name}")
             } catch (e: Exception) { toast("Import impossible : ${e.message}") }
