@@ -607,7 +607,7 @@ function dRender() {
   add.appendChild(ib);
   box.appendChild(add);
   const L = pkgList();
-  if (!L.length) { const e = document.createElement("div"); e.className = "mt"; e.textContent = "Aucun paquet installé. Il faut internet pour en installer un."; box.appendChild(e); }
+  if (!L.length) { const e = document.createElement("div"); e.className = "mt"; e.textContent = "Aucun paquet tiers installé."; box.appendChild(e); }
   L.forEach(p => {
     const r = document.createElement("div");
     r.className = "row";
