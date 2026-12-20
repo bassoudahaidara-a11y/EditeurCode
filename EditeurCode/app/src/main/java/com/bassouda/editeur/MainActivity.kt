@@ -186,6 +186,25 @@ class MainActivity : Activity() {
         return tree.findFile("EditeurCode") ?: tree.createDirectory("EditeurCode")
     }
 
+    private fun syncSingleFileToShared(name: String, relative: String): Boolean {
+        val source = File(filesDir, "projets/$name/$relative")
+        if (!source.isFile || !source.extension.equals("py", true)) return false
+        val sharedRoot = appSharedRoot()
+            ?: return getSharedPreferences("workspace", MODE_PRIVATE).getString("tree_uri", null) == null
+        var directory = sharedRoot.findFile(name)?.takeIf { it.isDirectory } ?: sharedRoot.createDirectory(name) ?: return false
+        val parts = relative.split("/")
+        for (part in parts.dropLast(1)) {
+            directory = directory.findFile(part)?.takeIf { it.isDirectory } ?: directory.createDirectory(part) ?: return false
+        }
+        val output = directory.findFile(source.name) ?: directory.createFile("text/x-python", source.name) ?: return false
+        return try {
+            contentResolver.openOutputStream(output.uri, "wt")?.use { stream ->
+                source.inputStream().use { it.copyTo(stream) }
+            } ?: return false
+            true
+        } catch (_: Exception) { false }
+    }
+
     private fun syncAllProjectsToShared(): Boolean {
         val root = File(filesDir, "projets")
         var ok = true
@@ -365,7 +384,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun write(name: String, relative: String, content: String): Boolean {
             val file = safePath(name, relative) ?: return false
             if (!file.extension.equals("py", true) || content.length > 2_000_000) return false
-            return try { file.parentFile?.mkdirs(); file.writeText(content, Charsets.UTF_8); syncProjectToShared(name) }
+            return try { file.parentFile?.mkdirs(); file.writeText(content, Charsets.UTF_8); syncSingleFileToShared(name, relative) }
             catch (_: Exception) { false }
         }
 
