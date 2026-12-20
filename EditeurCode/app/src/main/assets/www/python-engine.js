@@ -104,26 +104,27 @@ function analyze(source){
  lex.errors.forEach(x=>add(x.line,x.message,"error",x.column));
  const stack=[];lex.tokens.filter(t=>!["comment","string","fstring"].includes(t.type)).forEach(t=>{if("([{".includes(t.value))stack.push(t);else if(")]}".includes(t.value)){const expected={")":"(","]":"[","}":"{"}[t.value],top=stack[stack.length-1];if(!top||top.value!==expected)add(t.line,"Symbole fermant sans ouverture correspondante.","error",t.column);else stack.pop();}});
  stack.forEach(t=>add(t.line,"Symbole « "+t.value+" » non fermé.","error",t.column));
- let previousBlock=null,seenDefs=new Set(),seenImports=new Set(),loopIndent=-1,functionIndents=[];
+ let previousBlock=null,seenDefs=new Set(),seenImports=new Set(),loopIndents=[],functionIndents=[];
  lines.forEach((raw,i)=>{
   const lineNo=i+1,trim=raw.trim();if(!trim||trim.startsWith("#"))return;
   const indentText=(raw.match(/^[ \t]*/)||[""])[0],indent=indentText.replace(/\t/g,"    ").length,visible=trim.replace(/#.*$/,"").trimEnd();
   if(indentText.includes(" ")&&indentText.includes("\t"))add(lineNo,"Ne mélange pas tabulations et espaces.","warning");
   if(/[ \t]+$/.test(raw))add(lineNo,"Espaces inutiles à la fin de la ligne.","info");
   while(functionIndents.length&&indent<functionIndents[functionIndents.length-1])functionIndents.pop();
+  while(loopIndents.length&&indent<loopIndents[loopIndents.length-1])loopIndents.pop();
   if(previousBlock&&indent<=previousBlock.indent)add(lineNo,"Bloc sans indentation : une instruction indentée est attendue.");
   const block=/^(async\s+def|async\s+for|async\s+with|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(visible);
   if(block&&!/:\s*(?:#.*)?$/.test(visible)&&!visible.endsWith("\\"))add(lineNo,"Deux-points probablement manquant à la fin du bloc.");
   if(/^(def|class|if|elif|for|while|try|with|match)\s*:?$/.test(visible))add(lineNo,"Instruction incomplète.");
-  if(/^(return|yield)\b/.test(visible)&&!functionIndents.some(x=>indent>x))add(lineNo,"Cette instruction doit se trouver dans une fonction.");
-  if(/^(break|continue)\b/.test(visible)&&loopIndent<0)add(lineNo,"Cette instruction doit se trouver dans une boucle.","warning");
+  if(/^(return|yield)\b/.test(visible)&&!functionIndents.some(x=>indent>=x))add(lineNo,"Cette instruction doit se trouver dans une fonction.");
+  if(/^(break|continue)\b/.test(visible)&&!loopIndents.some(x=>indent>=x))add(lineNo,"Cette instruction doit se trouver dans une boucle.","warning");
   if(/^(True|False|None)\s*=/.test(visible))add(lineNo,"Les constantes True, False et None ne peuvent pas être réaffectées.");
   const fn=/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\((.*)\)\s*:\s*$/.exec(visible),cl=/^class\s+([A-Za-z_]\w*)/.exec(visible);
-  if(fn){if(seenDefs.has(fn[1]))add(lineNo,"Définition répétée : "+fn[1],"warning");seenDefs.add(fn[1]);const args=fn[2].split(",").map(x=>x.trim().split(/[=:]/)[0].replace(/^\*{1,2}/,"").trim()).filter(Boolean);if(new Set(args).size!==args.length)add(lineNo,"Paramètre répété dans la définition.");functionIndents.push(indent);}
+  if(fn){if(seenDefs.has(fn[1]))add(lineNo,"Définition répétée : "+fn[1],"warning");seenDefs.add(fn[1]);const args=fn[2].split(",").map(x=>x.trim().split(/[=:]/)[0].replace(/^\*{1,2}/,"").trim()).filter(Boolean);if(new Set(args).size!==args.length)add(lineNo,"Paramètre répété dans la définition.");functionIndents.push(indent+1);}
   if(cl){if(seenDefs.has(cl[1]))add(lineNo,"Définition répétée : "+cl[1],"warning");seenDefs.add(cl[1]);}
   const im=/^(?:from\s+[\w.]+\s+)?import\s+[\w., *]+$/.exec(visible);if(im){if(seenImports.has(visible))add(lineNo,"Import répété.","info");seenImports.add(visible);}
-  if(/^(?:async\s+)?(?:for|while)\b/.test(visible))loopIndent=indent;
-  if(/^(return|raise|break|continue|pass)\b/.test(visible)&&indent===0)loopIndent=-1;
+  if(/^(?:async\s+)?(?:for|while)\b/.test(visible))loopIndents.push(indent+1);
+  
   previousBlock=/:\s*(?:#.*)?$/.test(visible)?{indent,line:lineNo}:null;
  });
  if(previousBlock)add(lines.length,"Le bloc commencé ligne "+previousBlock.line+" attend un corps indenté.","warning");
