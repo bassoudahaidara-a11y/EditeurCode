@@ -56,10 +56,19 @@ function openFile(path){
 function renderTabs(){
   const host=$("tabs");host.innerHTML="";
   openFiles.forEach(path=>{
-    const b=document.createElement("button");b.textContent=path.split("/").pop();b.title=path;
-    if(path===currentFile)b.className="active";
-    b.onclick=()=>openFile(path);host.append(b);
+    const item=document.createElement("div");item.className="tab-item"+(path===currentFile?" active":"");
+    const open=document.createElement("button");open.className="tab-open";open.textContent=path.split("/").pop();open.title=path;
+    open.onclick=()=>openFile(path);
+    const close=document.createElement("button");close.className="tab-close";close.textContent="×";close.setAttribute("aria-label","Fermer "+path);
+    close.onclick=()=>closeTab(path);
+    item.append(open,close);host.append(item);
   });
+}
+function closeTab(path){
+  if(openFiles.length===1){setStatus("Garde au moins un fichier ouvert.");return;}
+  saveCurrent();openFiles=openFiles.filter(x=>x!==path);
+  if(currentFile===path){currentFile=null;openFile(openFiles[openFiles.length-1]);}
+  else renderTabs();
 }
 function renderTree(){
   files=JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py")).sort();
