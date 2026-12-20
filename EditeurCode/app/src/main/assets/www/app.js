@@ -151,6 +151,23 @@ $("exportProject").onclick=()=>{saveCurrent();A.shareProject(project);closeDrawe
 const KEYWORDS=new Set(["False","None","True","and","as","assert","async","await","break","class","continue","def","del","elif","else","except","finally","for","from","global","if","import","in","is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield","match","case"]);
 const BUILTINS=["abs","all","any","ascii","bin","bool","breakpoint","bytearray","bytes","callable","chr","classmethod","compile","complex","delattr","dict","dir","divmod","enumerate","eval","exec","filter","float","format","frozenset","getattr","globals","hasattr","hash","help","hex","id","input","int","isinstance","issubclass","iter","len","list","locals","map","max","memoryview","min","next","object","oct","open","ord","pow","print","property","range","repr","reversed","round","set","setattr","slice","sorted","staticmethod","str","sum","super","tuple","type","vars","zip"];
 const MODULES=["abc","argparse","array","asyncio","base64","bisect","calendar","cmath","collections","concurrent","copy","csv","dataclasses","datetime","decimal","enum","fnmatch","fractions","functools","glob","hashlib","heapq","html","http","inspect","io","itertools","json","logging","math","operator","os","pathlib","pickle","platform","random","re","shutil","socket","statistics","string","subprocess","sys","tempfile","textwrap","threading","time"," tkinter","typing","unittest","urllib","uuid","warnings","xml","zipfile","numpy","pandas","matplotlib","requests","flask","django","PIL","pygame","sympy"];
+const MODULE_MEMBERS={
+  math:["ceil","comb","cos","degrees","e","exp","factorial","floor","gcd","log","log10","pi","radians","sin","sqrt","tan"],
+  random:["choice","choices","randint","randrange","sample","seed","shuffle","uniform"],
+  os:["chdir","environ","getcwd","listdir","makedirs","mkdir","remove","rename","rmdir","walk"],
+  pathlib:["Path","PurePath"],
+  json:["dump","dumps","load","loads"],
+  datetime:["date","datetime","timedelta","time","timezone"],
+  time:["sleep","time","ctime","strftime"],
+  re:["compile","findall","match","search","split","sub"],
+  sys:["argv","exit","path","platform","version"],
+  collections:["Counter","defaultdict","deque","namedtuple"],
+  numpy:["array","arange","dot","linspace","mean","ones","reshape","sqrt","sum","zeros"],
+  pandas:["DataFrame","Series","read_csv","read_excel","concat"],
+  requests:["get","post","put","delete","Session"],
+  pygame:["display","draw","event","font","image","init","key","mixer","time"],
+  sympy:["Eq","Symbol","diff","factor","integrate","limit","solve","simplify"]
+};
 const BUILTIN_SET=new Set(BUILTINS);
 function syntaxHighlight(source){
   const lines=source.split("\n");let triple=null;
@@ -230,10 +247,17 @@ function updatePosition(){
 }
 function hideCompletion(){$("completion").hidden=true;completionItems=[];completionIndex=0;}
 function findCompletions(){
-  const pos=editor.selectionStart,before=editor.value.slice(0,pos),m=before.match(/[A-Za-z_]\w*$/);
+  const pos=editor.selectionStart,before=editor.value.slice(0,pos),line=before.slice(before.lastIndexOf("\n")+1);
+  const member=line.match(/\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)?$/);
+  if(member&&MODULE_MEMBERS[member[1]]){
+    const prefix=member[2]||"";
+    return MODULE_MEMBERS[member[1]].filter(x=>x.toLowerCase().startsWith(prefix.toLowerCase())&&x!==prefix)
+      .map(x=>({label:x,kind:"attribut",detail:member[1],insert:x}));
+  }
+  const m=before.match(/[A-Za-z_]\w*$/);
   if(!m||m[0].length<1)return [];
-  const prefix=m[0],line=before.slice(before.lastIndexOf("\n")+1);
-  if(/\bimport\s+$/.test(line)||/\bfrom\s+[\w.]+\s+import\s+$/.test(line))return [];
+  const prefix=m[0];
+  if(/\bfrom\s+[\w.]+\s+import\s+$/.test(line))return [];
   const pool=[];
   const add=(label,kind,detail,insert)=>{if(label.toLowerCase().startsWith(prefix.toLowerCase())&&label!==prefix&&!pool.some(x=>x.label===label))pool.push({label,kind,detail,insert:insert||label});};
   if(/\bfrom\s+[\w.]+\s+import\s+\w*$/.test(line))return [];
@@ -290,7 +314,24 @@ editor.addEventListener("keydown",e=>{
     if(e.key==="Escape"){hideCompletion();return;}
   }
   const start=editor.selectionStart,end=editor.selectionEnd,value=editor.value;
-  if(e.key==="Tab"){e.preventDefault();editor.setRangeText("    ",start,end,"end");onEditorInput();return;}
+  if(e.key==="Tab"){
+    e.preventDefault();
+    if(start!==end){
+      const lineStart=value.lastIndexOf("\n",start-1)+1,lineEnd=value.indexOf("\n",end);
+      const finish=lineEnd<0?value.length:lineEnd,selected=value.slice(lineStart,finish);
+      if(e.shiftKey){
+        const changed=selected.replace(/^( {1,4}|\t)/gm,"");
+        editor.setRangeText(changed,lineStart,finish,"select");
+      }else{
+        const changed=selected.split("\n").map(line=>"    "+line).join("\n");
+        editor.setRangeText(changed,lineStart,finish,"select");
+      }
+    }else if(e.shiftKey){
+      const lineStart=value.lastIndexOf("\n",start-1)+1,spaces=value.slice(lineStart,start).match(/^( {1,4}|\t)/);
+      if(spaces)editor.setRangeText("",lineStart,lineStart+spaces[0].length,"end");
+    }else editor.setRangeText("    ",start,end,"end");
+    onEditorInput();return;
+  }
   if(e.key==="Enter"){
     e.preventDefault();const lineStart=value.lastIndexOf("\n",start-1)+1,line=value.slice(lineStart,start),indent=(line.match(/^[ \t]*/)||[""])[0];
     let nextIndent=indent;
