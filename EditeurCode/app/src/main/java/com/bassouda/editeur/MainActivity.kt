@@ -423,6 +423,10 @@ class MainActivity : Activity() {
         fun pythonRun(dossier: String, nom: String, source: String): String {
             val d = dossierDe(dossier) ?: return "{\"ok\":false,\"error\":{\"type\":\"FileError\",\"message\":\"Dossier invalide\"}}"
             val f = fichier(dossier, nom) ?: return "{\"ok\":false,\"error\":{\"type\":\"FileError\",\"message\":\"Nom de fichier invalide\"}}"
+            if (source.length > 2_000_000) {
+                return JSONObject().put("ok", false).put("error",
+                    JSONObject().put("type", "FileError").put("message", "Le script dépasse la limite de 2 Mo.")).toString()
+            }
             return try {
                 d.mkdirs()
                 f.writeText(source)
