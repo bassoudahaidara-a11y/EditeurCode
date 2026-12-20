@@ -388,11 +388,17 @@ editor.addEventListener("keydown",e=>{
     onEditorInput();return;
   }
   if(e.key==="Enter"){
-    e.preventDefault();const lineStart=value.lastIndexOf("\n",start-1)+1,line=value.slice(lineStart,start),indent=(line.match(/^[ \t]*/)||[""])[0];
+    e.preventDefault();
+    const lineStart=value.lastIndexOf("\n",start-1)+1,line=value.slice(lineStart,start),trim=line.trim(),indent=(line.match(/^[ \t]*/)||[""])[0];
     let nextIndent=indent;
-    if(/:\s*(#.*)?$/.test(line.trim()))nextIndent+="    ";
-    if(/^\s*(return|pass|break|continue)\b/.test(line.trim())&&indent.length>=4)nextIndent=indent.slice(0,-4);
-    if(/^\s*(else|elif|except|finally|case)\b/.test(line.trim())&&indent.length>=4)nextIndent=indent.slice(0,-4);
+    const before=value.slice(0,start);
+    const opens=(before.match(/[([{]/g)||[]).length-(before.match(/[)\]}]/g)||[]).length;
+    if(opens>0)nextIndent+="    ";
+    else if(/:\s*(#.*)?$/.test(trim))nextIndent+="    ";
+    if(/^(else|elif|except|finally|case)\b/.test(trim)&&nextIndent.length>=4)nextIndent=nextIndent.slice(0,-4);
+    if(/^(return|pass|break|continue|raise)\b/.test(trim)&&indent.length>=4)nextIndent=indent.slice(0,-4);
+    const closing=/^[)\]}]/.test(value.slice(end));
+    if(closing&&opens>0&&nextIndent.length>=4)nextIndent=nextIndent.slice(0,-4);
     editor.setRangeText("\n"+nextIndent,start,end,"end");onEditorInput();return;
   }
   if(start===end&&["(","[","{","\"","'"].includes(e.key)){
