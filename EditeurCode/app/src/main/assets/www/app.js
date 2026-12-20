@@ -280,7 +280,7 @@ function renderEditor(){
   const diag=$("diagnostics");
   if(diagnosticsList.length){
     diag.hidden=false;
-    diag.innerHTML=diagnosticsList.slice(0,8).map(d=>'<button class="diagnostic-item" data-line="'+d.line+'">Ligne '+d.line+' · '+esc(d.message)+'</button>').join("");
+    diag.innerHTML=diagnosticsList.slice(0,8).map(d=>'<button class="diagnostic-item '+(d.severity||"error")+'" data-line="'+d.line+'">Ligne '+d.line+' · '+esc(d.message)+'</button>').join("");
   }else{diag.hidden=true;diag.innerHTML="";}
   setStatus(diagnosticsList.length?diagnosticsList.length+" avertissement(s) · vérification visuelle":dirty?"Modifications non enregistrées":"Python · prêt");
   syncScroll();
