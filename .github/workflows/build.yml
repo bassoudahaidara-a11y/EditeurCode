@@ -28,7 +28,10 @@ jobs:
       - name: Validate JavaScript and XML
         working-directory: EditeurCode
         run: |
+          test -f app/src/main/assets/www/python-engine.js
+          node --check app/src/main/assets/www/python-engine.js
           node --check app/src/main/assets/www/app.js
+          node --test tools/tests/python-engine.test.js
           python - <<'PY'
           import xml.etree.ElementTree as ET
           for path in ("app/src/main/AndroidManifest.xml", "app/src/main/res/xml/file_paths.xml"):
