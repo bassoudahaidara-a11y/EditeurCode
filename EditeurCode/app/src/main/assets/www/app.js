@@ -314,7 +314,7 @@ function say(t, c) {
 }
 $("tt").onclick = () => termOpen(!$("term").classList.contains("on"));
 $("tc").onclick = () => { $("out").innerHTML = ""; };
-const HELP = "help : afficher cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\nmkdir dossier : créer un sous-dossier\ncp source destination : copier\nmv source destination : déplacer/renommer\nfind, grep, head, tail, wc : outils de fichiers si présents\npython : exécuter le fichier ouvert\npython fichier.py : exécuter un script\npython -c \"print(2+3)\" : exécuter du code court\npython --version : version Python\npip list : paquets installés\npip install nom : installer un wheel universel\npip uninstall nom : supprimer un paquet\nLes commandes système disponibles dépendent d'Android.\nTape aussi du Python directement, par exemple 2 + 3";
+const HELP = "help : afficher cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\nmkdir dossier : créer un sous-dossier\ncd dossier : changer de dossier dans le terminal\ncp source destination : copier\nmv source destination : déplacer/renommer\nfind, grep, head, tail, wc : outils de fichiers si présents\npython : exécuter le fichier ouvert\npython fichier.py : exécuter un script\npython -c \"print(2+3)\" : exécuter du code court\npython --version : version Python\npip list : paquets installés\npip install nom : installer un wheel universel\npip uninstall nom : supprimer un paquet\nLes commandes système disponibles dépendent d'Android.\nTape aussi du Python directement, par exemple 2 + 3";
 
 /* ---------- Python natif (CPython embarqué dans Android) ---------- */
 const runtimeInfo = (() => {
@@ -414,8 +414,6 @@ async function pip(act, args) {
 async function command(c) {
   if (c === "help") { say(HELP); return; }
   if (c === "clear" || c === "cls") { $("out").innerHTML = ""; return; }
-  if (c === "ls" || c === "dir") { say(files.join("\n") || "(vide)"); return; }
-  if (c === "pwd") { say("/projets/" + fold); return; }
   const m = c.match(/^(?:python3?\s+-m\s+)?pip3?\s+(install|uninstall|list|freeze)\s*(.*)$/);
   if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
   if (/^python3?\s+(--version|-V)$/.test(c)) {
@@ -440,25 +438,7 @@ async function command(c) {
     run();
     return;
   }
-  const cat = c.match(/^cat\s+([A-Za-z0-9_.-]+)$/);
-  if (cat) {
-    if (!files.includes(cat[1])) { say("Fichier introuvable : " + cat[1], "err"); return; }
-    say(A.read(fold, cat[1]));
-    return;
-  }
-  const touch = c.match(/^touch\s+([A-Za-z0-9_.-]+)$/);
-  if (touch) { newFile(touch[1]); say("Fichier créé : " + touch[1], "ok"); return; }
-  const rm = c.match(/^rm\s+([A-Za-z0-9_.-]+)$/);
-  if (rm) {
-    if (!files.includes(rm[1])) { say("Fichier introuvable : " + rm[1], "err"); return; }
-    A.deleteFile(fold, rm[1]);
-    files = files.filter(x => x !== rm[1]);
-    if (cur === rm[1]) { cur = null; if (!files.length) { A.write(fold, "main.py", ""); files = ["main.py"]; } openFile(files[0]); }
-    renderTabs();
-    say("Supprimé : " + rm[1], "ok");
-    return;
-  }
-  const shellCommand = /^(pwd|ls|dir|cat|touch|rm|mkdir|rmdir|cp|mv|find|grep|head|tail|wc|echo|printf|date|whoami|id|uname|env|printenv|which|command|stat|du|df|sort|uniq|cut|tr|sed|awk|chmod|test|file|tree|xargs|tar|zip|unzip|sh|bash|git|curl|wget|ps|kill|sqlite3|toybox|busybox|getprop|logcat|am|pm|settings|node|npm|php|ruby|java|javac|clang|gcc|make|cmake)(\s|$)/.test(c);
+  const shellCommand = /^(pwd|ls|dir|cat|touch|rm|mkdir|rmdir|cd|cp|mv|find|grep|head|tail|wc|echo|printf|date|whoami|id|uname|env|printenv|which|command|stat|du|df|sort|uniq|cut|tr|sed|awk|chmod|test|file|tree|xargs|tar|zip|unzip|sh|bash|git|curl|wget|ps|kill|sqlite3|toybox|busybox|getprop|logcat|am|pm|settings|node|npm|php|ruby|java|javac|clang|gcc|make|cmake)(\s|$)/.test(c);
   if (shellCommand) {
     try {
       const result = JSON.parse(A.shell(c, fold));
@@ -466,7 +446,10 @@ async function command(c) {
       if (result.timedOut) say("Commande arrêtée pour éviter de bloquer l'application.", "err");
       else if (result.exitCode !== 0) say("Code de sortie : " + result.exitCode, "dim");
       files = JSON.parse(A.files(fold));
-      if (!files.includes(cur) && files.length) openFile(files[0]);
+      if (!files.includes(cur)) {
+        if (files.length) openFile(files[0]);
+        else { A.write(fold, "main.py", ""); files = ["main.py"]; openFile("main.py"); }
+      }
       renderTabs();
     } catch (e) { say("Erreur du terminal Android : " + e.message, "err"); }
     return;
