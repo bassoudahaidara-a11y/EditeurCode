@@ -1,18 +1,22 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.chaquo.python")
 }
 
 android {
     namespace = "com.bassouda.editeur"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.bassouda.editeur"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 35
+        versionCode = 2
+        versionName = "2.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -28,8 +32,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    androidResources {
-        noCompress += listOf("wasm", "zip")
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
     }
 }
 
