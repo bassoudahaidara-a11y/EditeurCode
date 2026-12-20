@@ -416,21 +416,30 @@ async function command(c) {
   if (c === "clear" || c === "cls") { $("out").innerHTML = ""; return; }
   if (c === "ls" || c === "dir") { say(files.join("\n") || "(vide)"); return; }
   if (c === "pwd") { say("/projets/" + fold); return; }
-  if (c === "python --version" || c === "python -V") {
+  const m = c.match(/^(?:python3?\s+-m\s+)?pip3?\s+(install|uninstall|list|freeze)\s*(.*)$/);
+  if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
+  if (/^python3?\s+(--version|-V)$/.test(c)) {
     say(runtimeInfo.version ? "Python " + runtimeInfo.version + " (" + runtimeInfo.implementation + ")" : "Python natif indisponible");
     return;
   }
-  if (c === "python" || c.startsWith("python ")) {
-    const f = c.slice(6).trim();
-    if (f && f !== "--version" && f !== "-V") {
+  const pyCode = c.match(/^python3?\s+-c\s+([\s\S]+)$/);
+  if (pyCode) {
+    let source = pyCode[1].trim();
+    if ((source[0] === '"' && source[source.length - 1] === '"') ||
+        (source[0] === "'" && source[source.length - 1] === "'")) source = source.slice(1, -1);
+    termOpen(true);
+    displayPythonResult(A.pythonCode(fold, source));
+    return;
+  }
+  if (c === "python" || c === "python3" || c.startsWith("python ") || c.startsWith("python3 ")) {
+    const f = c.replace(/^python3?/, "").trim();
+    if (f) {
       if (!files.includes(f)) { say("Fichier introuvable : " + f, "err"); return; }
       openFile(f);
     }
     run();
     return;
   }
-  const m = c.match(/^(?:python\s+-m\s+)?pip\s+(install|uninstall|list|freeze)\s*(.*)$/);
-  if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
   const cat = c.match(/^cat\s+([A-Za-z0-9_.-]+)$/);
   if (cat) {
     if (!files.includes(cat[1])) { say("Fichier introuvable : " + cat[1], "err"); return; }
