@@ -26,9 +26,15 @@ function refreshProjects(){
     const open=document.createElement("button");open.className="project-card-open";open.style.cssText="display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left";
     open.innerHTML='<span class="folder-icon">'+icon("folder")+'</span><span class="project-meta"><strong>'+esc(p.name)+'</strong><small>'+p.n+' fichier(s) Python</small></span>';
     open.onclick=()=>openProject(p.name);
+    const actions=document.createElement("div");actions.className="project-actions";
+    const rename=document.createElement("button");rename.className="delete-project";rename.innerHTML=icon("edit");rename.setAttribute("aria-label","Renommer le projet");
+    rename.onclick=()=>promptAction("Renommer le projet",p.name,"Choisis un nouveau nom pour ce dossier.",v=>{
+      const n=cleanName(v);if(!n||n===p.name)return;
+      if(!A.renameFolder(p.name,n)){setStatus("Renommage impossible.");return;}refreshProjects();
+    });
     const del=document.createElement("button");del.className="delete-project";del.innerHTML=icon("trash");del.setAttribute("aria-label","Supprimer le projet");
     del.onclick=()=>confirmAction("Supprimer le projet « "+p.name+" » et tous ses fichiers ?",()=>{A.deleteFolder(p.name);refreshProjects();});
-    row.append(open,del);host.append(row);
+    actions.append(rename,del);row.append(open,actions);host.append(row);
   });
 }
 function openProject(name){
@@ -58,23 +64,21 @@ function renderTree(){
   files=JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py")).sort();
   const host=$("fileTree");host.innerHTML="";
   $("drawerProject").textContent=project;
-  if(!files.length){host.textContent="Aucun fichier Python.";return;}
-  const dirs=new Set();
-  files.forEach(p=>{const parts=p.split("/");for(let i=1;i<parts.length;i++)dirs.add(parts.slice(0,i).join("/"));});
-  const entries=[...dirs].map(p=>({path:p,dir:true,depth:p.split("/").length-1}));
-  files.forEach(p=>entries.push({path:p,dir:false,depth:p.split("/").length-1}));
+  const entries=JSON.parse(A.entries(project)||"[]").map(x=>({path:x.path,dir:!!x.dir,depth:x.path.split("/").length-1}));
   entries.sort((a,b)=>a.path.localeCompare(b.path));
+  if(!entries.length){host.textContent="Aucun fichier ni dossier.";return;}
   entries.forEach(item=>{
     const row=document.createElement("div");row.className="tree-row"+(item.path===currentFile?" active":"");row.style.paddingLeft=(4+item.depth*14)+"px";
     const open=document.createElement("button");open.className="tree-open";open.innerHTML=icon(item.dir?"folder":"file")+'<span>'+esc(item.path.split("/").pop())+'</span>';open.title=item.path;
     open.onclick=()=>{if(item.dir)return;openFile(item.path);closeDrawer();};
     row.append(open);
-    if(!item.dir){
-      const rename=document.createElement("button");rename.className="mini-action";rename.innerHTML=icon("edit");rename.setAttribute("aria-label","Renommer");rename.onclick=()=>promptAction("Renommer le fichier",item.path,"Nom du fichier .py",v=>renamePath(item.path,cleanPath(v)));
-      const remove=document.createElement("button");remove.className="mini-action";remove.innerHTML=icon("trash");remove.setAttribute("aria-label","Supprimer");remove.onclick=()=>confirmAction("Supprimer « "+item.path+" » ?",()=>deletePath(item.path));
-      row.append(rename,remove);
-    }
-    host.append(row);
+    const rename=document.createElement("button");rename.className="mini-action";rename.innerHTML=icon("edit");rename.setAttribute("aria-label","Renommer");
+    rename.onclick=()=>promptAction(item.dir?"Renommer le dossier":"Renommer le fichier",item.path,item.dir?"Nouveau nom du dossier.":"Nouveau nom du fichier .py.",v=>{
+      const n=cleanPath(v);if(item.dir)renameDirectory(item.path,n);else renamePath(item.path,n);
+    });
+    const remove=document.createElement("button");remove.className="mini-action";remove.innerHTML=icon("trash");remove.setAttribute("aria-label","Supprimer");
+    remove.onclick=()=>confirmAction("Supprimer « "+item.path+" »"+(item.dir+" et son contenu ?" : " ?"),()=>deletePath(item.path,item.dir));
+    row.append(rename,remove);host.append(row);
   });
 }
 function renamePath(oldPath,newPath){
@@ -87,10 +91,19 @@ function renamePath(oldPath,newPath){
   if(currentFile===oldPath)currentFile=newPath;
   openFile(newPath);renderTree();
 }
-function deletePath(path){
+function renameDirectory(oldPath,newPath){
+  if(!newPath||newPath===oldPath)return;
+  if(!A.renameFile(project,oldPath,newPath)){setStatus("Renommage impossible.");return;}
+  const move=p=>p===oldPath||p.startsWith(oldPath+"/")?newPath+p.slice(oldPath.length):p;
+  files=files.map(move).sort();openFiles=openFiles.map(move);
+  if(currentFile)currentFile=move(currentFile);
+  if(currentFile)openFile(currentFile);renderTree();
+}
+function deletePath(path,isDirectory){
   if(!A.deleteFile(project,path)){setStatus("Suppression impossible.");return;}
-  files=files.filter(x=>x!==path);openFiles=openFiles.filter(x=>x!==path);
-  if(currentFile===path){currentFile=null;if(openFiles.length)openFile(openFiles[openFiles.length-1]);else{const next=files[0];if(next)openFile(next);else createNewFile("main.py");}}
+  const removed=p=>isDirectory?(p===path||p.startsWith(path+"/")):p===path;
+  files=files.filter(p=>!removed(p));openFiles=openFiles.filter(p=>!removed(p));
+  if(currentFile&&removed(currentFile)){currentFile=null;const next=openFiles[openFiles.length-1]||files[0];if(next)openFile(next);else createNewFile("main.py");}
   renderTabs();renderTree();
 }
 function createNewFile(name){
