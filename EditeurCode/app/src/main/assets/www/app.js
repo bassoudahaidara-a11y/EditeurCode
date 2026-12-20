@@ -314,7 +314,7 @@ function say(t, c) {
 }
 $("tt").onclick = () => termOpen(!$("term").classList.contains("on"));
 $("tc").onclick = () => { $("out").innerHTML = ""; };
-const HELP = "help : cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\necho texte : afficher du texte\npython : exécuter le fichier ouvert\npython --version : version Python\npip list : paquets intégrés\npip install nom : installer un wheel Python universel\npip uninstall nom : retirer un paquet\nTape aussi du Python directement, par exemple 2 + 3";
+const HELP = "help : afficher cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\nmkdir dossier : créer un sous-dossier\ncp source destination : copier\nmv source destination : déplacer/renommer\nfind, grep, head, tail, wc : outils de fichiers si présents\npython : exécuter le fichier ouvert\npython fichier.py : exécuter un script\npython -c \"print(2+3)\" : exécuter du code court\npython --version : version Python\npip list : paquets installés\npip install nom : installer un wheel universel\npip uninstall nom : supprimer un paquet\nLes commandes système disponibles dépendent d'Android.\nTape aussi du Python directement, par exemple 2 + 3";
 
 /* ---------- Python natif (CPython embarqué dans Android) ---------- */
 const runtimeInfo = (() => {
@@ -473,11 +473,35 @@ async function command(c) {
   }
   displayPythonResult(A.pythonRepl(fold, c));
 }
+let commandHistory = [];
+let historyIndex = 0;
 $("cmd").addEventListener("keydown", async e => {
+  if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (commandHistory.length) {
+      historyIndex = Math.max(0, historyIndex - 1);
+      e.target.value = commandHistory[historyIndex];
+    }
+    return;
+  }
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (historyIndex < commandHistory.length - 1) {
+      historyIndex++;
+      e.target.value = commandHistory[historyIndex];
+    } else {
+      historyIndex = commandHistory.length;
+      e.target.value = "";
+    }
+    return;
+  }
   if (e.key !== "Enter") return;
   const c = e.target.value.trim();
   e.target.value = "";
   if (!c) return;
+  commandHistory.push(c);
+  if (commandHistory.length > 100) commandHistory.shift();
+  historyIndex = commandHistory.length;
   say("$ " + c, "dim");
   await command(c);
 });
@@ -518,6 +542,12 @@ function dRender() {
     nb.innerHTML = IC("plus") + "Nouveau fichier";
     nb.onclick = () => { drawer(false); ask("Nom du fichier", "exemple.py", newFile); };
     box.appendChild(nb);
+    const ex = document.createElement("button");
+    ex.className = "btn";
+    ex.style.margin = "10px 0";
+    ex.textContent = "Exporter tout le projet (.zip)";
+    ex.onclick = () => { saveNow(); drawer(false); A.shareProject(fold); };
+    box.appendChild(ex);
     files.forEach(k => {
       const r = document.createElement("div");
       r.className = "row";
@@ -525,6 +555,24 @@ function dRender() {
       o.className = "tx";
       o.innerHTML = "<b>" + esc(k) + "</b>" + (k === cur ? "<small>ouvert</small>" : "");
       o.onclick = () => { openFile(k); drawer(false); };
+      const rn = document.createElement("button");
+      rn.className = "btn";
+      rn.textContent = "Renommer";
+      rn.onclick = () => {
+        drawer(false);
+        ask("Nouveau nom pour " + k, k, value => {
+          const n = clean(value);
+          if (!n || n === k) return;
+          if (files.includes(n)) { say("Un fichier porte déjà ce nom.", "err"); return; }
+          saveNow();
+          if (A.renameFile(fold, k, n)) {
+            files = files.map(x => x === k ? n : x).sort();
+            if (cur === k) cur = n;
+            openFile(n);
+            dRender();
+          } else say("Renommage impossible.", "err");
+        });
+      };
       const s = document.createElement("button");
       s.className = "ib";
       s.setAttribute("aria-label", "Partager " + k);
@@ -546,6 +594,7 @@ function dRender() {
         dRender();
       });
       r.appendChild(o);
+      r.appendChild(rn);
       r.appendChild(s);
       r.appendChild(d);
       box.appendChild(r);
@@ -600,6 +649,7 @@ window.bhBack = () => {
 };
 
 /* ---------- Démarrage ---------- */
+window.bhSaveNow = saveNow;
 theme();
 recents();
 termOpen(false);
