@@ -3,6 +3,7 @@ import ast
 import builtins
 import contextlib
 import csv
+import hashlib
 import importlib.metadata
 import io
 import json
@@ -176,6 +177,9 @@ def install_package(name, root):
             data = response.read(MAX_WHEEL_SIZE + 1)
         if len(data) > MAX_WHEEL_SIZE:
             raise ValueError("Archive trop volumineuse.")
+        expected_hash = (wheel.get("digests") or {}).get("sha256")
+        if expected_hash and hashlib.sha256(data).hexdigest() != expected_hash:
+            raise ValueError("La vérification SHA-256 du paquet a échoué.")
         temp = tempfile.mkdtemp(prefix="bh-wheel-", dir=os.path.dirname(site))
         try:
             archive = os.path.join(temp, "package.whl")
@@ -197,12 +201,21 @@ def install_package(name, root):
                 raise ValueError("Archive invalide : métadonnées .dist-info absentes.")
             for entry in os.listdir(unpacked):
                 src = os.path.join(unpacked, entry)
+                if entry.endswith(".data") and os.path.isdir(src):
+                    for section in ("purelib", "platlib"):
+                        section_dir = os.path.join(src, section)
+                        if os.path.isdir(section_dir):
+                            for child in os.listdir(section_dir):
+                                child_src = os.path.join(section_dir, child)
+                                child_dst = os.path.join(site, child)
+                                if os.path.isdir(child_src):
+                                    shutil.copytree(child_src, child_dst, dirs_exist_ok=True)
+                                else:
+                                    shutil.copy2(child_src, child_dst)
+                    continue
                 dst = os.path.join(site, entry)
                 if os.path.isdir(src):
-                    if os.path.exists(dst):
-                        shutil.copytree(src, dst, dirs_exist_ok=True)
-                    else:
-                        shutil.copytree(src, dst)
+                    shutil.copytree(src, dst, dirs_exist_ok=True)
                 else:
                     shutil.copy2(src, dst)
         finally:
