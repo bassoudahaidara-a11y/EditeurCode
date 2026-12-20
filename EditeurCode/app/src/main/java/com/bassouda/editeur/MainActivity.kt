@@ -277,8 +277,8 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun sharedFolderStatus(): String {
-            val raw = getSharedPreferences("workspace", MODE_PRIVATE).getString("tree_uri", null)
-            return if (raw == null) "Aucun dossier partagé sélectionné" else "Dossier partagé configuré · Mes fichiers/EditeurCode"
+            val tree = sharedTree()
+            return if (tree == null) "Choisis un dossier dans Mes fichiers" else "Emplacement : ${tree.name ?: "Dossier"}/EditeurCode"
         }
 
         @JavascriptInterface fun exportTextFile(name: String, relative: String) {
