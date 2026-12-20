@@ -27,6 +27,7 @@
 <section id="home" class="screen home-screen active">
   <div class="brand"><div class="brand-mark">Py</div><div><h1>EditeurCode</h1><p>Un espace clair pour écrire du Python.</p></div></div>
   <button id="newProject" class="primary wide"><span class="ico"><svg><use href="#i-plus"/></svg></span><span><b>Nouveau projet</b><small>Créer un dossier de travail</small></span></button>
+  <button id="selectSharedFolder" class="secondary wide"><span class="ico"><svg><use href="#i-folder"/></svg></span><span><b>Dossier visible dans Mes fichiers</b><small id="sharedFolderStatus">Choisir le dossier de travail partagé</small></span></button>
   <div class="section-head"><h2>Mes projets</h2><span id="projectCount">0 projet</span></div>
   <div id="projectList" class="project-list"></div>
   <button id="importProjectZip" class="secondary import-project"><svg><use href="#i-download"/></svg>Importer un ancien projet ZIP</button>
@@ -73,6 +74,7 @@
     <div class="drawer-footer">
       <button id="importFile"><svg><use href="#i-download"/></svg>Importer un fichier .py</button>
       <button id="exportFile"><svg><use href="#i-save"/></svg>Enregistrer une copie .py</button>
+      <button id="exportTextFile"><svg><use href="#i-text"/></svg>Exporter le code en .txt</button>
       <button id="exportProject"><svg><use href="#i-download"/></svg>Exporter le projet ZIP</button>
     </div>
   </aside>
