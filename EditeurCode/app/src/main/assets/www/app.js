@@ -7,14 +7,17 @@ const cleanName = s => String(s||"").trim().replace(/[^A-Za-z0-9_.-]/g,"_").repl
 const cleanPath = s => String(s||"").trim().replace(/\\/g,"/").split("/").map(cleanName).filter(Boolean).join("/");
 let project = null, currentFile = null, files = [], openFiles = [];
 const editor = $("code");
-let saveTimer = null, completionItems = [], completionIndex = 0, diagnosticsList = [];
+let saveTimer = null, completionItems = [], completionIndex = 0, diagnosticsList = [], dirty = false;
 let fontSize = 15, theme = "dark", dialogAction = null;
 try{fontSize=Math.min(22,Math.max(12,Number(localStorage.getItem("editeur.font")||15)));theme=localStorage.getItem("editeur.theme")==="light"?"light":"dark";}catch(e){}
 
 function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===id));}
 function saveCurrent(){
   if(!project||!currentFile)return;
-  try{A.write(project,currentFile,editor.value);}catch(e){setStatus("Erreur d'enregistrement");}
+  try{
+    if(A.write(project,currentFile,editor.value)){dirty=false;setStatus("Enregistré · "+currentFile);}
+    else setStatus("Enregistrement impossible");
+  }catch(e){setStatus("Erreur d'enregistrement");}
 }
 function setStatus(text){$("statusMessage").textContent=text;}
 function refreshProjects(){
