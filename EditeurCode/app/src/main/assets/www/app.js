@@ -376,7 +376,7 @@ editor.addEventListener("keydown",e=>{
     const close={"(" : ")", "[":"]", "{":"}", "\"":"\"", "'":"'"}[e.key];
     e.preventDefault();editor.setRangeText(e.key+close,start,end,"end");editor.selectionStart=editor.selectionEnd=start+1;onEditorInput();return;
   }
-  if(start===end&&[")","]","}","\\\"","\'"].includes(e.key)&&value[start]===e.key){e.preventDefault();editor.selectionStart=editor.selectionEnd=start+1;return;}
+  if(start===end&&(e.key===")"||e.key==="]"||e.key==="}"||e.key===String.fromCharCode(34)||e.key===String.fromCharCode(39))&&value[start]===e.key){e.preventDefault();editor.selectionStart=editor.selectionEnd=start+1;return;}
   if(e.key==="Backspace"&&start===end&&start>0&&value.slice(start-4,start)==="    "){e.preventDefault();editor.setRangeText("",start-4,start,"end");onEditorInput();}
 });
 function refreshCursor(){renderEditor();updatePosition();}
