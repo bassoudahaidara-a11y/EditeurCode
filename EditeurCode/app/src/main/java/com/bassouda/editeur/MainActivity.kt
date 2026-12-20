@@ -212,10 +212,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun files(nom: String): String {
             val a = JSONArray()
-            val d = dossierDe(nom)
-            d?.walkTopDown()?.filter { it.isFile }?.map {
+            val d = dossierDe(nom) ?: return a.toString()
+            d.walkTopDown().filter { it.isFile }.map {
                 it.relativeTo(d).invariantSeparatorsPath
-            }?.sorted()?.forEach { a.put(it) }
+            }.sorted().forEach { a.put(it) }
             return a.toString()
         }
 
