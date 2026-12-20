@@ -263,6 +263,7 @@ function basicDiagnostics(source){
     previousBlock=/:\s*(#.*)?$/.test(t)?{indent}:null;
   });
   stack.forEach(x=>out.push({line:x.line,message:"Symbole « "+x.c+" » non fermé."}));
+  if(previousBlock)out.push({line:lines.length,message:"Le bloc commencé ici semble incomplet : ajoute une ligne indentée."});
   if(quote||triple)out.push({line:lines.length,message:"Chaîne de caractères non terminée."});
   return out;
 }
@@ -299,10 +300,15 @@ function findCompletions(){
     return MODULE_MEMBERS[member[1]].filter(x=>x.toLowerCase().startsWith(prefix.toLowerCase())&&x!==prefix)
       .map(x=>({label:x,kind:"attribut",detail:member[1],insert:x}));
   }
+  const imported=line.match(/\bfrom\s+([A-Za-z_]\w*)\s+import\s+([A-Za-z_]\w*)?$/);
+  if(imported&&MODULE_MEMBERS[imported[1]]){
+    const prefix=imported[2]||"";
+    return MODULE_MEMBERS[imported[1]].filter(x=>x.toLowerCase().startsWith(prefix.toLowerCase())&&x!==prefix)
+      .map(x=>({label:x,kind:"import",detail:"Depuis "+imported[1],insert:x}));
+  }
   const m=before.match(/[A-Za-z_]\w*$/);
   if(!m||m[0].length<1)return [];
   const prefix=m[0];
-  if(/\bfrom\s+[\w.]+\s+import\s+$/.test(line))return [];
   const pool=[];
   const add=(label,kind,detail,insert)=>{if(label.toLowerCase().startsWith(prefix.toLowerCase())&&label!==prefix&&!pool.some(x=>x.label===label))pool.push({label,kind,detail,insert:insert||label});};
   if(/\bfrom\s+[\w.]+\s+import\s+\w*$/.test(line))return [];
