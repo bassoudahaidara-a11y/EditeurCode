@@ -2,8 +2,6 @@ name: Validate and build EditeurCode
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
 
 jobs:
   build:
