@@ -269,7 +269,7 @@ function renderEditor(){
 function syncScroll(){$("highlight").style.transform="translate("+(-editor.scrollLeft)+"px,"+(-editor.scrollTop)+"px)";$("gutter").scrollTop=editor.scrollTop;}
 $("diagnostics").addEventListener("click",e=>{
   const item=e.target.closest("[data-line]");if(!item)return;
-  const targetLine=Number(item.dataset.line),start=editor.value.split("\\n").slice(0,targetLine-1).join("\\n").length+(targetLine>1?1:0);
+  const targetLine=Number(item.dataset.line),start=editor.value.split("\n").slice(0,targetLine-1).join("\n").length+(targetLine>1?1:0);
   editor.focus();editor.setSelectionRange(start,start);editor.scrollTop=Math.max(0,(targetLine-2)*parseFloat(getComputedStyle(editor).lineHeight));refreshCursor();
 });
 function updatePosition(){
