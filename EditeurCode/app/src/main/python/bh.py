@@ -30,13 +30,15 @@ class _LimitedOutput(io.StringIO):
     def __init__(self):
         super().__init__()
         self.truncated = False
+        self.count = 0
 
     def write(self, value):
-        current = len(super().getvalue())
-        remaining = max(0, MAX_OUTPUT_CHARS - current)
-        if remaining:
-            super().write(value[:remaining])
-        if len(value) > remaining:
+        remaining = max(0, MAX_OUTPUT_CHARS - self.count)
+        written = min(len(value), remaining)
+        if written:
+            super().write(value[:written])
+            self.count += written
+        if len(value) > written:
             self.truncated = True
         return len(value)
 
