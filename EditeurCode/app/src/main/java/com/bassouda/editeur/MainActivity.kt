@@ -19,13 +19,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val importRequestCode = 4107
     private val exportRequestCode = 4108
+    private val importZipRequestCode = 4109
     private var importProjectName: String? = null
+    private var importZipProjectName: String? = null
     private var exportText: String? = null
     private var exportName: String? = null
 
@@ -91,6 +94,64 @@ class MainActivity : Activity() {
                 web.evaluateJavascript("window.bhImportedFile && window.bhImportedFile(${JSONObject.quote(target.name)})", null)
                 toast("Fichier importé : ${target.name}")
             } catch (e: Exception) { toast("Import impossible : ${e.message}") }
+        } else if (requestCode == importZipRequestCode) {
+            val projectName = importZipProjectName ?: return
+            importZipProjectName = null
+            val target = File(filesDir, "projets/$projectName")
+            Thread {
+                try {
+                    if (target.exists()) throw IllegalStateException("Ce projet existe déjà.")
+                    if (!target.mkdirs()) throw IllegalStateException("Impossible de créer le dossier.")
+                    var totalBytes = 0L
+                    var entries = 0
+                    contentResolver.openInputStream(uri)?.use { raw ->
+                        ZipInputStream(raw.buffered()).use { zip ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val entry = zip.nextEntry ?: break
+                                entries++
+                                if (entries > 5000) throw IllegalArgumentException("Archive contenant trop d'éléments.")
+                                val normalized = entry.name.replace('\\', '/')
+                                val parts = normalized.split('/').filter { it.isNotEmpty() }
+                                if (normalized.startsWith("/") || parts.any {
+                                    it == "." || it == ".." || !Regex("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$").matches(it)
+                                }) throw IllegalArgumentException("Chemin dangereux dans l'archive.")
+                                val out = File(target, normalized).canonicalFile
+                                val base = target.canonicalFile
+                                if (out.path != base.path && !out.path.startsWith(base.path + File.separator)) {
+                                    throw IllegalArgumentException("Fichier hors du projet.")
+                                }
+                                if (entry.isDirectory) {
+                                    out.mkdirs()
+                                } else {
+                                    val keep = out.extension.equals("py", true)
+                                    if (keep) out.parentFile?.mkdirs()
+                                    val output = if (keep) out.outputStream().buffered() else null
+                                    try {
+                                        while (true) {
+                                            val count = zip.read(buffer)
+                                            if (count < 0) break
+                                            totalBytes += count
+                                            if (totalBytes > 50L * 1024L * 1024L) {
+                                                throw IllegalArgumentException("Archive trop volumineuse (limite 50 Mo).")
+                                            }
+                                            output?.write(buffer, 0, count)
+                                        }
+                                    } finally { output?.close() }
+                                }
+                                zip.closeEntry()
+                            }
+                        }
+                    } ?: throw IllegalStateException("Impossible de lire l'archive.")
+                    runOnUiThread {
+                        web.evaluateJavascript("window.bhImportedProject && window.bhImportedProject(${JSONObject.quote(projectName)})", null)
+                        toast("Projet importé : $projectName")
+                    }
+                } catch (e: Exception) {
+                    target.deleteRecursively()
+                    toast("Import ZIP impossible : ${e.message}")
+                }
+            }.start()
         } else if (requestCode == exportRequestCode) {
             val text = exportText ?: return
             exportText = null
@@ -240,6 +301,23 @@ class MainActivity : Activity() {
                     startActivityForResult(intent, exportRequestCode)
                 }
             } catch (e: Exception) { toast("Export impossible : ${e.message}") }
+        }
+
+        @JavascriptInterface fun importProjectZip(name: String) {
+            if (!validPart.matches(name)) return
+            runOnUiThread {
+                if (File(root, name).exists()) {
+                    toast("Un projet porte déjà ce nom.")
+                    return@runOnUiThread
+                }
+                importZipProjectName = name
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                }
+                startActivityForResult(intent, importZipRequestCode)
+            }
         }
 
         @JavascriptInterface fun importFile(name: String) {
