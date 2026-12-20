@@ -136,8 +136,8 @@ $("im").onclick = () => ask("Nom du projet importé", "mon-projet", v => {
 $("bk").onclick = () => { saveNow(); recents(); show("home"); };
 
 /* ---------- Couleurs et correcteur ---------- */
-const KW = ["def", "return", "if", "elif", "else", "while", "for", "in", "break", "continue", "import", "from", "as", "and", "or", "not", "True", "False", "None", "class", "try", "except", "finally", "pass", "with", "lambda", "raise"];
-const BI = ["print", "input", "int", "str", "len", "range", "float", "list", "dict", "set", "open", "sum", "min", "max", "abs", "round", "sorted", "enumerate", "zip", "type"];
+const KW = ["def", "return", "if", "elif", "else", "while", "for", "in", "break", "continue", "import", "from", "as", "and", "or", "not", "True", "False", "None", "class", "try", "except", "finally", "pass", "with", "lambda", "raise", "async", "await", "yield", "assert", "del", "global", "nonlocal", "is", "match", "case"];
+const BI = ["print", "input", "int", "str", "len", "range", "float", "list", "dict", "set", "tuple", "open", "sum", "min", "max", "abs", "round", "sorted", "enumerate", "zip", "type", "bool", "bytes", "bytearray", "complex", "object", "super", "isinstance", "issubclass", "map", "filter", "any", "all", "next", "iter", "reversed", "property", "classmethod", "staticmethod"];
 const KWre = new RegExp("^(" + KW.join("|") + ")$"), BIre = new RegExp("^(" + BI.join("|") + ")$");
 function hi(t) {
   if (!S.ext.couleurs) return esc(t);
@@ -376,13 +376,17 @@ function run() {
 $("run").onclick = run;
 
 /* ---------- Paquets du moteur Python natif ---------- */
-function pkgList() {
-  try { return JSON.parse(A.pythonPackages()).map(p => p[0] + " " + p[1]); }
+function pkgData() {
+  try { return JSON.parse(A.pythonPackages()); }
   catch (e) { return []; }
 }
+function pkgList() { return pkgData().map(p => p[0] + " " + p[1]); }
 async function pip(act, args) {
   if (act === "list" || act === "freeze") {
-    const L = pkgList();
+    const data = pkgData();
+    const L = act === "freeze"
+      ? data.map(p => p[0] + "==" + p[1])
+      : data.map(p => p[0] + " " + p[1]);
     say(L.length ? L.join("\n") : "Aucun paquet Python tiers installé.");
     return;
   }
