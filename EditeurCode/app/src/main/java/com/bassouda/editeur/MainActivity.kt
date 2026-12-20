@@ -175,7 +175,12 @@ class MainActivity : Activity() {
 
         private fun fichier(dossier: String, nom: String): File? {
             val d = dossierDe(dossier) ?: return null
-            return if (nomValide.matches(nom)) File(d, nom) else null
+            if (nom.isBlank() || nom.length > 240 || nom.contains('\u0000')) return null
+            return try {
+                val candidate = File(d, nom).canonicalFile
+                val base = d.canonicalFile
+                if (candidate.path.startsWith(base.path + File.separator)) candidate else null
+            } catch (_: Exception) { null }
         }
 
         @JavascriptInterface
@@ -184,7 +189,7 @@ class MainActivity : Activity() {
             root.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.forEach {
                 val o = JSONObject()
                 o.put("name", it.name)
-                o.put("n", it.listFiles()?.count { f -> f.isFile } ?: 0)
+                o.put("n", it.walkTopDown().count { f -> f.isFile })
                 a.put(o)
             }
             return a.toString()
@@ -207,7 +212,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun files(nom: String): String {
             val a = JSONArray()
-            dossierDe(nom)?.listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { a.put(it.name) }
+            val d = dossierDe(nom)
+            d?.walkTopDown()?.filter { it.isFile }?.map {
+                it.relativeTo(d).invariantSeparatorsPath
+            }?.sorted()?.forEach { a.put(it) }
             return a.toString()
         }
 
@@ -220,6 +228,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun write(dossier: String, nom: String, contenu: String): Boolean {
             val f = fichier(dossier, nom) ?: return false
+            if (contenu.length > 2_000_000) return false
             f.parentFile?.mkdirs()
             f.writeText(contenu)
             return true
@@ -228,7 +237,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun deleteFile(dossier: String, nom: String): Boolean {
             val f = fichier(dossier, nom) ?: return false
-            return f.delete()
+            return if (f.isDirectory) f.deleteRecursively() else f.delete()
         }
 
         @JavascriptInterface
@@ -236,6 +245,7 @@ class MainActivity : Activity() {
             val source = fichier(dossier, ancien) ?: return false
             val cible = fichier(dossier, nouveau) ?: return false
             if (!source.exists() || cible.exists()) return false
+            cible.parentFile?.mkdirs()
             return source.renameTo(cible)
         }
 
