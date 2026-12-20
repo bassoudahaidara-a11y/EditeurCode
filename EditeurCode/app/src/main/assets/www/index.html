@@ -1,69 +1,90 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Mon éditeur</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<title>EditeurCode</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
-<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></symbol>
-<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L6 13h5l-1 8 7-10h-5z"/></symbol>
-<symbol id="i-fo" viewBox="0 0 24 24"><path d="M3 8a3 3 0 013-3h3l2 2h5a3 3 0 013 3v7a3 3 0 01-3 3H6a3 3 0 01-3-3z"/></symbol>
-<symbol id="i-fp" viewBox="0 0 24 24"><path d="M3 8a3 3 0 013-3h3l2 2h5a3 3 0 013 3v7a3 3 0 01-3 3H6a3 3 0 01-3-3z"/><path d="M12 10.5v5M9.5 13h5"/></symbol>
+<svg aria-hidden="true" width="0" height="0">
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 14h7M9 17h5"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-<symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
-<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
-<symbol id="i-dn" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
-<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></symbol>
-</defs></svg>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-8h8v8"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6V4h16v2M12 4v16M8 20h8"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3m-8 0 1 13h10l1-13"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16-.8 4.8L8 20l11-11-4-4zM13.5 6.5l4 4"/></symbol>
+</svg>
 
-<div id="app">
-  <section id="home" class="screen on">
-    <h1>Mon éditeur de code</h1>
-    <p>Écris du Python, même sans internet.</p>
-    <button class="big pri" id="nw"><span class="ci"><svg class="i"><use href="#i-fp"/></svg></span><span><b>Nouveau dossier</b><small>Commence un projet vide</small></span></button>
-    <button class="big" id="op"><span class="ci"><svg class="i"><use href="#i-fo"/></svg></span><span><b>Ouvrir un dossier</b><small>Retrouve ce que tu as déjà créé</small></span></button>
-    <button class="big" id="im"><span class="ci"><svg class="i"><use href="#i-share"/></svg></span><span><b>Importer un projet ZIP</b><small>Récupère un projet depuis une archive</small></span></button>
-    <h2 id="rh">Tes dossiers</h2>
-    <div id="rc"></div>
-    <p id="pys" class="mt">Python : en préparation…</p>
-  </section>
+<main id="app">
+<section id="home" class="screen home-screen">
+  <div class="brand"><div class="brand-mark">Py</div><div><h1>EditeurCode</h1><p>Un espace clair pour écrire du Python.</p></div></div>
+  <button id="newProject" class="primary wide"><span class="ico"><svg><use href="#i-plus"/></svg></span><span><b>Nouveau projet</b><small>Créer un dossier de travail</small></span></button>
+  <div class="section-head"><h2>Mes projets</h2><span id="projectCount">0 projet</span></div>
+  <div id="projectList" class="project-list"></div>
+  <p class="home-note">Écris et organise tes fichiers ici. Pour les exécuter, ouvre-les dans Termux.</p>
+</section>
 
-  <section id="ws" class="screen">
-    <header class="bar">
-      <button class="ib" id="bk" aria-label="Retour à l’accueil"><svg class="i"><use href="#i-back"/></svg></button>
-      <button class="ib" id="mn" aria-label="Fichiers et réglages"><svg class="i"><use href="#i-menu"/></svg></button>
-      <span id="fname"></span>
-      <button class="pill" id="run"><svg class="i"><use href="#i-bolt"/></svg>Exécuter</button>
-    </header>
-    <div id="tabs"></div>
-    <div id="ed">
-      <pre id="gut" class="mono"></pre>
-      <div id="wrap">
-        <pre id="hl" class="mono"></pre>
-        <textarea id="ta" class="mono" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Code"></textarea>
-      </div>
+<section id="workspace" class="screen workspace">
+  <header class="topbar">
+    <button id="backHome" class="icon-btn" aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+    <div class="project-heading"><strong id="projectName">Projet</strong><small id="filePath">main.py</small></div>
+    <button id="saveFile" class="icon-btn" aria-label="Enregistrer"><svg><use href="#i-save"/></svg></button>
+    <button id="openFiles" class="icon-btn" aria-label="Fichiers"><svg><use href="#i-menu"/></svg></button>
+  </header>
+  <nav id="tabs" class="tabs" aria-label="Fichiers ouverts"></nav>
+  <div class="editor-shell">
+    <div id="gutter" class="gutter mono" aria-hidden="true"></div>
+    <div id="editorWrap" class="editor-wrap">
+      <pre id="highlight" class="code-layer mono" aria-hidden="true"></pre>
+      <textarea id="code" class="code-input mono" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" wrap="off" aria-label="Éditeur Python"></textarea>
+      <div id="completion" class="completion" hidden></div>
     </div>
-    <div id="keys"></div>
-    <div id="pp"></div>
-    <div id="term" class="mono">
-      <div class="th"><b>Terminal</b><button class="btn" id="tc">Vider</button></div>
-      <div id="out"></div>
-      <div class="cr"><span>$</span><input id="cmd" class="mono" placeholder="help, ls, pwd, python…" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Commande"></div>
+  </div>
+  <div id="diagnostics" class="diagnostics" hidden></div>
+  <div class="statusbar">
+    <button id="statusMessage" class="status-message">Python · prêt</button>
+    <span id="position">Ln 1, Col 1</span>
+    <button id="fontDown" class="status-action" aria-label="Diminuer la taille du texte">A−</button>
+    <button id="fontUp" class="status-action" aria-label="Augmenter la taille du texte">A+</button>
+    <button id="themeToggle" class="status-action" aria-label="Changer le thème"><svg><use href="#i-sun"/></svg></button>
+  </div>
+</section>
+</main>
+
+<div id="drawer" class="drawer">
+  <button id="drawerShade" class="drawer-shade" aria-label="Fermer le panneau"></button>
+  <aside class="drawer-panel">
+    <div class="drawer-head"><div><strong>Explorateur</strong><small id="drawerProject">Projet</small></div><button id="closeDrawer" class="icon-btn"><svg><use href="#i-close"/></svg></button></div>
+    <div class="file-actions">
+      <button id="createFile"><svg><use href="#i-file"/></svg>Nouveau fichier</button>
+      <button id="createFolder"><svg><use href="#i-folder"/></svg>Nouveau dossier</button>
     </div>
-    <div id="tbar">
-      <button id="tt"><span id="tl">Terminal</span><svg class="i" id="ta-i"><use href="#i-up"/></svg></button>
-      <button id="st"><span class="dot"></span><span id="stx">Aucun problème</span></button>
+    <div id="fileTree" class="file-tree"></div>
+    <div class="drawer-footer">
+      <button id="importFile"><svg><use href="#i-download"/></svg>Importer un fichier .py</button>
+      <button id="exportFile"><svg><use href="#i-save"/></svg>Enregistrer une copie .py</button>
+      <button id="exportProject"><svg><use href="#i-download"/></svg>Exporter le projet ZIP</button>
     </div>
-  </section>
+  </aside>
 </div>
 
-<div id="dr"><div class="bd" id="db"></div><div class="pn"><div class="seg" id="sg"></div><div id="dc"></div></div></div>
-<div id="md"><div class="sh"><h3 id="mt"></h3><input id="mi" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Nom"><div class="ac"><button class="btn" id="mx">Annuler</button><button class="btn on" id="mo">Créer</button></div></div></div>
-
+<div id="dialog" class="dialog">
+  <button id="dialogShade" class="dialog-shade" aria-label="Fermer"></button>
+  <section class="dialog-card">
+    <h3 id="dialogTitle">Créer</h3>
+    <input id="dialogInput" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Nom">
+    <p id="dialogHint" class="dialog-hint">Le nom sera enregistré dans ton projet.</p>
+    <div class="dialog-actions"><button id="dialogCancel" class="secondary">Annuler</button><button id="dialogOk" class="primary">Créer</button></div>
+  </section>
+</div>
 <script src="app.js"></script>
 </body>
 </html>
