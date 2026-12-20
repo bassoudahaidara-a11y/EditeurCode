@@ -18,11 +18,12 @@ EditeurCode est un **éditeur de code uniquement**. Il permet d'écrire, organis
 - Vérifications visuelles élémentaires : parenthèses, guillemets et deux-points probablement manquants. Ce n'est pas un interpréteur ni un analyseur syntaxique Python complet.
 
 ## Fichiers et dossiers
-- Création de projets, fichiers Python et sous-dossiers.
+- Création, renommage et suppression de projets, fichiers Python et sous-dossiers.
 - Plusieurs fichiers ouverts sous forme d'onglets.
 - Renommage et suppression de fichiers.
 - Sauvegarde automatique pendant la frappe et lorsque l'application passe en arrière-plan.
 - Import d'un fichier `.py` depuis le stockage Android.
+- Import d'anciennes archives ZIP de projet, avec contrôle des chemins, maximum 5 000 entrées et 50 Mo décompressés. Seuls les fichiers `.py` sont récupérés.
 - Export d'un fichier `.py` avec le sélecteur de documents Android.
 - Export d'un projet entier en archive ZIP.
 
@@ -42,6 +43,7 @@ Exemple de chemin habituel après avoir choisi Documents :
 - WebView locale pour l'interface et l'éditeur.
 - Aucune dépendance Chaquopy, aucun CPython embarqué, aucun accès réseau nécessaire.
 - Les fichiers du projet sont conservés dans l'espace privé de l'application jusqu'à leur exportation.
+- Avant une mise à jour, exporte les anciens projets en ZIP si Android demande de désinstaller l'ancienne application. La nouvelle version sait réimporter ces archives.
 
 ## Limites
 - Les suggestions sont un système d'autocomplétion intégré, pas l'IntelliSense complet de VS Code ni un serveur de langage Python.
