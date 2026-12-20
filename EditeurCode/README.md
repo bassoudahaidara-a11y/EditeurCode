@@ -15,6 +15,7 @@ EditeurCode est un environnement de programmation Android orienté vers Python, 
 - CPython 3.13 intégré avec Chaquopy 17.2, compilé pour Android ARM64 (`arm64-v8a`).
 - Exécution hors ligne des scripts et console Python persistante par projet.
 - Limite de 30 secondes pour interrompre les boucles Python qui tournent sans fin (les appels bloqués dans du code natif ne sont pas toujours interruptibles).
+- Sorties du terminal Python limitées à 200 000 caractères par flux pour protéger la mémoire du téléphone.
 - `input()` affiche une boîte de saisie Android.
 - Commandes prises en charge : `python`, `python fichier.py`, `python -c "print(2+3)"`, `python --version`.
 - Les paquets Python installés par l'utilisateur sont conservés dans le stockage privé de l'application.
@@ -40,6 +41,7 @@ Le terminal exécute les commandes disponibles dans `/system/bin/sh`, dans le do
 ### Projets
 - Chaque projet reste dans l'espace privé de l'application.
 - Import d'une archive ZIP avec vérification des chemins, limite de 5 000 entrées et 50 Mo décompressés.
+- Liste récursive des fichiers du projet, y compris dans les sous-dossiers.
 - Export d'un projet complet en archive ZIP via le menu de partage Android.
 - Les sous-dossiers et fichiers imbriqués sont inclus dans l'import et l'export.
 
