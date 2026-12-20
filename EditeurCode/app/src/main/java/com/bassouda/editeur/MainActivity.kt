@@ -22,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : Activity() {
@@ -213,6 +214,36 @@ class MainActivity : Activity() {
         fun deleteFile(dossier: String, nom: String): Boolean {
             val f = fichier(dossier, nom) ?: return false
             return f.delete()
+        }
+
+        @JavascriptInterface
+        fun shell(command: String, dossier: String): String {
+            val d = dossierDe(dossier) ?: return JSONObject().put("exitCode", 2).put("output", "Dossier invalide").toString()
+            if (command.isBlank() || command.length > 1000 || command.contains('\u0000')) {
+                return JSONObject().put("exitCode", 2).put("output", "Commande vide ou trop longue").toString()
+            }
+            val output = File(cacheDir, "terminal_${System.nanoTime()}.txt")
+            return try {
+                val process = ProcessBuilder("/system/bin/sh", "-c", command)
+                    .directory(d)
+                    .redirectErrorStream(true)
+                    .redirectOutput(output)
+                    .start()
+                val finished = process.waitFor(12, TimeUnit.SECONDS)
+                if (!finished) {
+                    process.destroyForcibly()
+                    JSONObject().put("exitCode", 124).put("timedOut", true)
+                        .put("output", "Commande interrompue après 12 secondes.").toString()
+                } else {
+                    JSONObject().put("exitCode", process.exitValue())
+                        .put("output", if (output.exists()) output.readText() else "").toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("exitCode", 127)
+                    .put("output", e.message ?: "Commande non disponible sur Android").toString()
+            } finally {
+                output.delete()
+            }
         }
 
         @JavascriptInterface
