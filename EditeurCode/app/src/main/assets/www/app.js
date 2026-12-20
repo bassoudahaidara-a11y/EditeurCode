@@ -260,7 +260,7 @@ function basicDiagnostics(source){
     if(previousBlock&&indent<=previousBlock.indent)out.push({line:i+1,message:"Cette ligne devrait probablement être indentée après l'instruction précédente."});
     if(/^(async\s+def|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(t)&&!t.endsWith(":")&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
     if(/^(def|class|if|elif|for|while|try|with|match)\s*:?\s*$/.test(t))out.push({line:i+1,message:"Cette instruction est incomplète."});
-    previousBlock=t.endsWith(":")?{indent}:null;
+    previousBlock=/:\\s*(#.*)?$/.test(t)?{indent}:null;
   });
   stack.forEach(x=>out.push({line:x.line,message:"Symbole « "+x.c+" » non fermé."}));
   if(quote||triple)out.push({line:lines.length,message:"Chaîne de caractères non terminée."});
@@ -351,6 +351,17 @@ editor.addEventListener("click",()=>{renderEditor();updatePosition();showComplet
 editor.addEventListener("keyup",e=>{if(["ArrowUp","ArrowDown","Enter","Tab","Escape"].includes(e.key))return;renderEditor();updatePosition();showCompletion();});
 editor.addEventListener("scroll",syncScroll);
 editor.addEventListener("keydown",e=>{
+  if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==="s"){e.preventDefault();saveCurrent();return;}
+  if(e.ctrlKey&&e.key===" "){e.preventDefault();showCompletion();return;}
+  if(e.ctrlKey&&e.key==="/"){
+    e.preventDefault();
+    const start=editor.selectionStart,end=editor.selectionEnd,value=editor.value;
+    const lineStart=value.lastIndexOf("\\n",start-1)+1,lineEnd=value.indexOf("\\n",end),finish=lineEnd<0?value.length:lineEnd;
+    const selected=value.slice(lineStart,finish),lines=selected.split("\\n");
+    const uncomment=lines.every(line=>/^\\s*#/.test(line)||!line.trim());
+    const changed=lines.map(line=>uncomment?line.replace(/^([ \\t]*)# ?/,"$1"):line.replace(/^([ \\t]*)/,"$1# ")).join("\\n");
+    editor.setRangeText(changed,lineStart,finish,"select");onEditorInput();return;
+  }
   if(!$("completion").hidden){
     if(e.key==="ArrowDown"){e.preventDefault();completionIndex=(completionIndex+1)%completionItems.length;renderCompletion();return;}
     if(e.key==="ArrowUp"){e.preventDefault();completionIndex=(completionIndex+completionItems.length-1)%completionItems.length;renderCompletion();return;}
