@@ -16,6 +16,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import androidx.webkit.WebViewAssetLoader
+import androidx.core.content.FileProvider
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import org.json.JSONArray
@@ -24,6 +25,8 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
 
@@ -214,6 +217,53 @@ class MainActivity : Activity() {
         fun deleteFile(dossier: String, nom: String): Boolean {
             val f = fichier(dossier, nom) ?: return false
             return f.delete()
+        }
+
+        @JavascriptInterface
+        fun renameFile(dossier: String, ancien: String, nouveau: String): Boolean {
+            val source = fichier(dossier, ancien) ?: return false
+            val cible = fichier(dossier, nouveau) ?: return false
+            if (!source.exists() || cible.exists()) return false
+            return source.renameTo(cible)
+        }
+
+        @JavascriptInterface
+        fun shareProject(dossier: String) {
+            val d = dossierDe(dossier) ?: return
+            if (!d.isDirectory) return
+            runOnUiThread {
+                try {
+                    val archive = File(cacheDir, "projet_$dossier.zip")
+                    ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                        fun addFiles(folder: File, prefix: String) {
+                            folder.listFiles()?.sortedBy { it.name }?.forEach { child ->
+                                if (child.isDirectory) {
+                                    addFiles(child, prefix + child.name + "/")
+                                } else if (child.isFile) {
+                                    zip.putNextEntry(ZipEntry(prefix + child.name))
+                                    child.inputStream().buffered().use { input -> input.copyTo(zip) }
+                                    zip.closeEntry()
+                                }
+                            }
+                        }
+                        addFiles(d, "")
+                    }
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity, "$packageName.fileprovider", archive
+                    )
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "Projet EditeurCode : $dossier")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, "Exporter le projet"))
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(
+                        this@MainActivity, "Export impossible : ${e.message}", android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
 
         @JavascriptInterface
