@@ -224,10 +224,10 @@ function findCompletions(){
   const pool=[];
   const add=(label,kind,detail,insert)=>{if(label.toLowerCase().startsWith(prefix.toLowerCase())&&label!==prefix&&!pool.some(x=>x.label===label))pool.push({label,kind,detail,insert:insert||label});};
   if(/\bfrom\s+[\w.]+\s+import\s+\w*$/.test(line))return [];
+  Object.keys(SNIPPETS).forEach(x=>add(x,"modèle","Structure Python",SNIPPETS[x]));
   KEYWORDS.forEach(x=>add(x,"mot-clé","Python"));
   BUILTINS.forEach(x=>add(x,"fonction","Fonction intégrée"));
   MODULES.forEach(x=>add(x,"module","Module Python"));
-  Object.keys(SNIPPETS).forEach(x=>add(x,"modèle","Structure Python",SNIPPETS[x]));
   const seen=new Set();(editor.value.match(/[A-Za-z_]\w*/g)||[]).forEach(x=>{if(!seen.has(x)){seen.add(x);add(x,"local","Dans ton code");}});
   return pool.slice(0,35);
 }
@@ -301,6 +301,11 @@ $("fontUp").onclick=()=>{fontSize=Math.min(22,fontSize+1);document.documentEleme
 $("themeToggle").onclick=()=>{theme=theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;A.setTheme(theme==="light");};
 window.bhSaveNow=saveCurrent;
 window.bhRefreshProjects=refreshProjects;
+window.bhImportedFile=name=>{
+  files=JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py"));
+  if(!files.includes(name))files.push(name);
+  files.sort();openFile(name);renderTree();setStatus("Fichier importé · "+name);
+};
 window.bhBack=()=>{
   if($("dialog").classList.contains("open")){closeDialog();resetDialog();return true;}
   if($("drawer").classList.contains("open")){closeDrawer();return true;}
