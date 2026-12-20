@@ -139,55 +139,61 @@ class MainActivity : Activity() {
         pendingImportName = null
         if (resultCode != RESULT_OK || data?.data == null || name == null) return
         val target = File(filesDir, "projets/$name")
-        try {
-            if (target.exists()) throw IllegalStateException("Ce nom de projet existe déjà.")
-            if (!target.mkdirs()) throw IllegalStateException("Impossible de créer le dossier du projet.")
-            var totalBytes = 0L
-            var entries = 0
-            contentResolver.openInputStream(data.data!!)?.use { raw ->
-                ZipInputStream(raw.buffered()).use { zip ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        entries++
-                        if (entries > 5000) throw IllegalArgumentException("Archive contenant trop de fichiers.")
-                        val safeName = entry.name.replace('\\', '/')
-                        val parts = safeName.split('/')
-                        if (safeName.startsWith("/") || parts.any { it == ".." || it == "." } ||
-                            safeName.contains('\u0000')) {
-                            throw IllegalArgumentException("Chemin dangereux dans l'archive.")
-                        }
-                        val out = File(target, safeName).canonicalFile
-                        val base = target.canonicalFile
-                        if (out.path != base.path && !out.path.startsWith(base.path + File.separator)) {
-                            throw IllegalArgumentException("Chemin hors du projet.")
-                        }
-                        if (entry.isDirectory) {
-                            out.mkdirs()
-                        } else {
-                            out.parentFile?.mkdirs()
-                            FileOutputStream(out).use { stream ->
-                                while (true) {
-                                    val count = zip.read(buffer)
-                                    if (count < 0) break
-                                    totalBytes += count
-                                    if (totalBytes > 50L * 1024L * 1024L) {
-                                        throw IllegalArgumentException("Archive trop volumineuse (limite 50 Mo).")
+        Thread {
+            try {
+                if (target.exists()) throw IllegalStateException("Ce nom de projet existe déjà.")
+                if (!target.mkdirs()) throw IllegalStateException("Impossible de créer le dossier du projet.")
+                var totalBytes = 0L
+                var entries = 0
+                contentResolver.openInputStream(data.data!!)?.use { raw ->
+                    ZipInputStream(raw.buffered()).use { zip ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            entries++
+                            if (entries > 5000) throw IllegalArgumentException("Archive contenant trop de fichiers.")
+                            val safeName = entry.name.replace('\\', '/')
+                            val parts = safeName.split('/')
+                            if (safeName.startsWith("/") || parts.any { it == ".." || it == "." } ||
+                                safeName.contains('\u0000')) {
+                                throw IllegalArgumentException("Chemin dangereux dans l'archive.")
+                            }
+                            val out = File(target, safeName).canonicalFile
+                            val base = target.canonicalFile
+                            if (out.path != base.path && !out.path.startsWith(base.path + File.separator)) {
+                                throw IllegalArgumentException("Chemin hors du projet.")
+                            }
+                            if (entry.isDirectory) {
+                                out.mkdirs()
+                            } else {
+                                out.parentFile?.mkdirs()
+                                FileOutputStream(out).use { stream ->
+                                    while (true) {
+                                        val count = zip.read(buffer)
+                                        if (count < 0) break
+                                        totalBytes += count
+                                        if (totalBytes > 50L * 1024L * 1024L) {
+                                            throw IllegalArgumentException("Archive trop volumineuse (limite 50 Mo).")
+                                        }
+                                        stream.write(buffer, 0, count)
                                     }
-                                    stream.write(buffer, 0, count)
                                 }
                             }
+                            zip.closeEntry()
                         }
-                        zip.closeEntry()
                     }
+                } ?: throw IllegalStateException("Impossible de lire cette archive.")
+                runOnUiThread {
+                    android.widget.Toast.makeText(this, "Projet importé : $name", android.widget.Toast.LENGTH_LONG).show()
+                    if (::web.isInitialized) web.evaluateJavascript("window.bhRefreshProjects && window.bhRefreshProjects()", null)
                 }
-            } ?: throw IllegalStateException("Impossible de lire cette archive.")
-            android.widget.Toast.makeText(this, "Projet importé : $name", android.widget.Toast.LENGTH_LONG).show()
-            if (::web.isInitialized) web.evaluateJavascript("window.bhRefreshProjects && window.bhRefreshProjects()", null)
-        } catch (e: Exception) {
-            target.deleteRecursively()
-            android.widget.Toast.makeText(this, "Import impossible : ${e.message}", android.widget.Toast.LENGTH_LONG).show()
-        }
+            } catch (e: Exception) {
+                target.deleteRecursively()
+                runOnUiThread {
+                    android.widget.Toast.makeText(this, "Import impossible : ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     override fun onPause() {
@@ -337,7 +343,7 @@ class MainActivity : Activity() {
         fun shareProject(dossier: String) {
             val d = dossierDe(dossier) ?: return
             if (!d.isDirectory) return
-            runOnUiThread {
+            Thread {
                 try {
                     val archive = File(cacheDir, "projet_$dossier.zip")
                     ZipOutputStream(archive.outputStream().buffered()).use { zip ->
@@ -357,19 +363,23 @@ class MainActivity : Activity() {
                     val uri = FileProvider.getUriForFile(
                         this@MainActivity, "$packageName.fileprovider", archive
                     )
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "application/zip"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        putExtra(Intent.EXTRA_SUBJECT, "Projet EditeurCode : $dossier")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runOnUiThread {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, "Projet EditeurCode : $dossier")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(intent, "Exporter le projet"))
                     }
-                    startActivity(Intent.createChooser(intent, "Exporter le projet"))
                 } catch (e: Exception) {
-                    android.widget.Toast.makeText(
-                        this@MainActivity, "Export impossible : ${e.message}", android.widget.Toast.LENGTH_LONG
-                    ).show()
+                    runOnUiThread {
+                        android.widget.Toast.makeText(
+                            this@MainActivity, "Export impossible : ${e.message}", android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
-            }
+            }.start()
         }
 
         @JavascriptInterface
