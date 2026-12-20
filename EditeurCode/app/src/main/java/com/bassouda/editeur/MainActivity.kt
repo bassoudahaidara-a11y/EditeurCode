@@ -22,16 +22,20 @@ import com.chaquo.python.android.AndroidPlatform
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var python: com.chaquo.python.PyObject
+    private var pendingImportName: String? = null
+    private val importRequestCode = 4107
 
     private val mimes = mapOf(
         "html" to "text/html",
@@ -125,6 +129,65 @@ class MainActivity : Activity() {
 
         web.addJavascriptInterface(Bridge(), "Android")
         web.loadUrl("https://appassets.androidplatform.net/app/index.html")
+    }
+
+    @Deprecated("Deprecated in Android API; retained for the document picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != importRequestCode) return
+        val name = pendingImportName
+        pendingImportName = null
+        if (resultCode != RESULT_OK || data?.data == null || name == null) return
+        val target = File(filesDir, "projets/$name")
+        try {
+            if (target.exists()) throw IllegalStateException("Ce nom de projet existe déjà.")
+            if (!target.mkdirs()) throw IllegalStateException("Impossible de créer le dossier du projet.")
+            var totalBytes = 0L
+            var entries = 0
+            contentResolver.openInputStream(data.data!!)?.use { raw ->
+                ZipInputStream(raw.buffered()).use { zip ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        entries++
+                        if (entries > 5000) throw IllegalArgumentException("Archive contenant trop de fichiers.")
+                        val safeName = entry.name.replace('\\', '/')
+                        val parts = safeName.split('/')
+                        if (safeName.startsWith("/") || parts.any { it == ".." || it == "." } ||
+                            safeName.contains('\u0000')) {
+                            throw IllegalArgumentException("Chemin dangereux dans l'archive.")
+                        }
+                        val out = File(target, safeName).canonicalFile
+                        val base = target.canonicalFile
+                        if (out.path != base.path && !out.path.startsWith(base.path + File.separator)) {
+                            throw IllegalArgumentException("Chemin hors du projet.")
+                        }
+                        if (entry.isDirectory) {
+                            out.mkdirs()
+                        } else {
+                            out.parentFile?.mkdirs()
+                            FileOutputStream(out).use { stream ->
+                                while (true) {
+                                    val count = zip.read(buffer)
+                                    if (count < 0) break
+                                    totalBytes += count
+                                    if (totalBytes > 50L * 1024L * 1024L) {
+                                        throw IllegalArgumentException("Archive trop volumineuse (limite 50 Mo).")
+                                    }
+                                    stream.write(buffer, 0, count)
+                                }
+                            }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+            } ?: throw IllegalStateException("Impossible de lire cette archive.")
+            android.widget.Toast.makeText(this, "Projet importé : $name", android.widget.Toast.LENGTH_LONG).show()
+            if (::web.isInitialized) web.evaluateJavascript("window.bhRefreshProjects && window.bhRefreshProjects()", null)
+        } catch (e: Exception) {
+            target.deleteRecursively()
+            android.widget.Toast.makeText(this, "Import impossible : ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onPause() {
@@ -248,6 +311,23 @@ class MainActivity : Activity() {
             if (!source.exists() || cible.exists()) return false
             cible.parentFile?.mkdirs()
             return source.renameTo(cible)
+        }
+
+        @JavascriptInterface
+        fun importProject(nom: String) {
+            if (!nomValide.matches(nom)) return
+            runOnUiThread {
+                if (File(root, nom).exists()) {
+                    android.widget.Toast.makeText(this@MainActivity, "Ce projet existe déjà.", android.widget.Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                pendingImportName = nom
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/zip"
+                }
+                startActivityForResult(intent, importRequestCode)
+            }
         }
 
         @JavascriptInterface
