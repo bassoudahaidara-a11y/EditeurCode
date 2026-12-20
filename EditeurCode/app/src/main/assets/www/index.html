@@ -41,6 +41,7 @@
     <button id="openFiles" class="icon-btn" aria-label="Fichiers"><svg><use href="#i-menu"/></svg></button>
   </header>
   <nav id="tabs" class="tabs" aria-label="Fichiers ouverts"></nav>
+  <nav class="python-tools" aria-label="Outils Python"><button id="toolSearch">Rechercher</button><button id="toolFormat">Formater</button><button id="toolGoTo">Aller à</button><button id="toolDocs">Documentation</button><button id="toolHistory">Historique</button></nav>
   <div class="editor-shell">
     <div id="gutter" class="gutter mono" aria-hidden="true"></div>
     <div id="editorWrap" class="editor-wrap">
@@ -86,6 +87,7 @@
     <div class="dialog-actions"><button id="dialogCancel" class="secondary">Annuler</button><button id="dialogOk" class="primary">Créer</button></div>
   </section>
 </div>
+<script src="python-engine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
