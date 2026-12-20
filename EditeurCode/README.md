@@ -9,7 +9,7 @@ EditeurCode est un éditeur **Python uniquement**. Il écrit, organise, analyse 
 4. Navigation vers une ligne, une fonction ou une classe détectée.
 5. Documentation locale rapide sur les mots-clés, fonctions intégrées et modules courants.
 6. Recherche de texte dans tous les fichiers Python du projet.
-7. Formatage prudent de l'indentation ; ce n'est pas un remplacement de Black ou Ruff.
+7. Formatage prudent : espaces homogènes et suppression des espaces finaux, sans réécrire la structure ; ce n'est pas un remplacement de Black ou Ruff.
 8. Historique local des 20 dernières versions enregistrées par fichier, avec restauration.
 
 ## Utilisation avec Termux
