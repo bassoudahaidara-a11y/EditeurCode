@@ -43,7 +43,7 @@ class _LimitedOutput(io.StringIO):
     def getvalue(self):
         value = super().getvalue()
         if self.truncated:
-            value += "\\n[Sortie limitée à 200 000 caractères.]"
+            value += "\n[Sortie limitée à 200 000 caractères.]"
         return value
 
 
