@@ -9,6 +9,7 @@ let project = null, currentFile = null, files = [], openFiles = [];
 const editor = $("code");
 let saveTimer = null, completionItems = [], completionIndex = 0, diagnosticsList = [];
 let fontSize = 15, theme = "dark", dialogAction = null;
+try{fontSize=Math.min(22,Math.max(12,Number(localStorage.getItem("editeur.font")||15)));theme=localStorage.getItem("editeur.theme")==="light"?"light":"dark";}catch(e){}
 
 function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===id));}
 function saveCurrent(){
@@ -150,7 +151,7 @@ $("exportProject").onclick=()=>{saveCurrent();A.shareProject(project);closeDrawe
 
 const KEYWORDS=new Set(["False","None","True","and","as","assert","async","await","break","class","continue","def","del","elif","else","except","finally","for","from","global","if","import","in","is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield","match","case"]);
 const BUILTINS=["abs","all","any","ascii","bin","bool","breakpoint","bytearray","bytes","callable","chr","classmethod","compile","complex","delattr","dict","dir","divmod","enumerate","eval","exec","filter","float","format","frozenset","getattr","globals","hasattr","hash","help","hex","id","input","int","isinstance","issubclass","iter","len","list","locals","map","max","memoryview","min","next","object","oct","open","ord","pow","print","property","range","repr","reversed","round","set","setattr","slice","sorted","staticmethod","str","sum","super","tuple","type","vars","zip"];
-const MODULES=["abc","argparse","array","asyncio","base64","bisect","calendar","cmath","collections","concurrent","copy","csv","dataclasses","datetime","decimal","enum","fnmatch","fractions","functools","glob","hashlib","heapq","html","http","inspect","io","itertools","json","logging","math","operator","os","pathlib","pickle","platform","random","re","shutil","socket","statistics","string","subprocess","sys","tempfile","textwrap","threading","time"," tkinter","typing","unittest","urllib","uuid","warnings","xml","zipfile","numpy","pandas","matplotlib","requests","flask","django","PIL","pygame","sympy"];
+const MODULES=["abc","argparse","array","asyncio","base64","bisect","calendar","cmath","collections","concurrent","copy","csv","dataclasses","datetime","decimal","enum","fnmatch","fractions","functools","glob","hashlib","heapq","html","http","inspect","io","itertools","json","logging","math","operator","os","pathlib","pickle","platform","random","re","shutil","socket","statistics","string","subprocess","sys","tempfile","textwrap","threading","time","tkinter","typing","unittest","urllib","uuid","warnings","xml","zipfile","numpy","pandas","matplotlib","requests","flask","django","PIL","pygame","sympy"];
 const MODULE_MEMBERS={
   math:["ceil","comb","cos","degrees","e","exp","factorial","floor","gcd","log","log10","pi","radians","sin","sqrt","tan"],
   random:["choice","choices","randint","randrange","sample","seed","shuffle","uniform"],
@@ -375,15 +376,15 @@ editor.addEventListener("keydown",e=>{
     const close={"(" : ")", "[":"]", "{":"}", "\"":"\"", "'":"'"}[e.key];
     e.preventDefault();editor.setRangeText(e.key+close,start,end,"end");editor.selectionStart=editor.selectionEnd=start+1;onEditorInput();return;
   }
-  if(start===end&&[" )","]","}","\"", "'"].includes(" "+e.key)&&value[start]===e.key){e.preventDefault();editor.selectionStart=editor.selectionEnd=start+1;return;}
+  if(start===end&&[")","]","}","\\\"","\'"].includes(e.key)&&value[start]===e.key){e.preventDefault();editor.selectionStart=editor.selectionEnd=start+1;return;}
   if(e.key==="Backspace"&&start===end&&start>0&&value.slice(start-4,start)==="    "){e.preventDefault();editor.setRangeText("",start-4,start,"end");onEditorInput();}
 });
 function refreshCursor(){renderEditor();updatePosition();}
 editor.addEventListener("select",refreshCursor);
 $("statusMessage").onclick=()=>{$("diagnostics").hidden=!$("diagnostics").hidden;};
-$("fontDown").onclick=()=>{fontSize=Math.max(12,fontSize-1);document.documentElement.style.setProperty("--font",fontSize+"px");};
+$("fontDown").onclick=()=>{fontSize=Math.max(12,fontSize-1);document.documentElement.style.setProperty("--font",fontSize+"px");try{localStorage.setItem("editeur.font",fontSize);}catch(e){}};
 $("fontUp").onclick=()=>{fontSize=Math.min(22,fontSize+1);document.documentElement.style.setProperty("--font",fontSize+"px");};
-$("themeToggle").onclick=()=>{theme=theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;A.setTheme(theme==="light");};
+$("themeToggle").onclick=()=>{theme=theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;A.setTheme(theme==="light");try{localStorage.setItem("editeur.theme",theme);}catch(e){}};
 window.bhSaveNow=saveCurrent;
 window.bhRefreshProjects=refreshProjects;
 window.bhImportedFile=name=>{
