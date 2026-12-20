@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.chaquo.python")
 }
 
 android {
@@ -12,8 +11,8 @@ android {
         applicationId = "com.bassouda.editeur"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.1"
+        versionCode = 4
+        versionName = "3.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -34,11 +33,6 @@ android {
     }
 }
 
-chaquopy {
-    defaultConfig {
-        version = "3.13"
-    }
-}
 
 dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
