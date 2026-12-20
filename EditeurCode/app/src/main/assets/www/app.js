@@ -258,9 +258,9 @@ function basicDiagnostics(source){
     const t=line.trim(),indent=(line.match(/^[ \t]*/)||[""])[0].length;
     if(!t||t.startsWith("#"))return;
     if(previousBlock&&indent<=previousBlock.indent)out.push({line:i+1,message:"Cette ligne devrait probablement être indentée après l'instruction précédente."});
-    if(/^(async\s+def|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(t)&&!/:\\s*(#.*)?$/.test(t)&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
+    if(/^(async\s+def|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(t)&&!/:\s*(#.*)?$/.test(t)&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
     if(/^(def|class|if|elif|for|while|try|with|match)\s*:?\s*$/.test(t))out.push({line:i+1,message:"Cette instruction est incomplète."});
-    previousBlock=/:\\s*(#.*)?$/.test(t)?{indent}:null;
+    previousBlock=/:\s*(#.*)?$/.test(t)?{indent}:null;
   });
   stack.forEach(x=>out.push({line:x.line,message:"Symbole « "+x.c+" » non fermé."}));
   if(quote||triple)out.push({line:lines.length,message:"Chaîne de caractères non terminée."});
