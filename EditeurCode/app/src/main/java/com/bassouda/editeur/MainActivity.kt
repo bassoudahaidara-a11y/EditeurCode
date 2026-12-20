@@ -234,7 +234,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "text/x-python"
+                        type = "text/plain"
                         putExtra(Intent.EXTRA_TITLE, exportName ?: "main.py")
                     }
                     startActivityForResult(intent, exportRequestCode)
