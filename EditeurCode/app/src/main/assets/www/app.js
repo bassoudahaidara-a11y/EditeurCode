@@ -198,8 +198,8 @@ let pyErr = null, chkT = null, probs = [];
 function problems() {
   if (!S.ext.correcteur) return [];
   const P = [];
-  if (pyErr && pyErr[0]) P.push([pyErr[0], frSyntax(pyErr[2])]);
-  check(ta.value).forEach(p => { if (!pyErr || p[0] !== pyErr[0]) P.push(p); });
+  if (pyErr && pyErr.line) P.push([pyErr.line, frSyntax(pyErr.message || "")]);
+  check(ta.value).forEach(p => { if (!pyErr || p[0] !== pyErr.line) P.push(p); });
   return P.sort((a, b) => a[0] - b[0]);
 }
 function render() {
@@ -216,8 +216,11 @@ function render() {
 function schedCheck() {
   clearTimeout(chkT);
   chkT = setTimeout(() => {
-    if (!bh || !S.ext.correcteur) { pyErr = null; render(); return; }
-    try { const r = bh.check(ta.value, cur || "main.py"); pyErr = r ? toJs(r) : null; } catch (e) { pyErr = null; }
+    if (!S.ext.correcteur) { pyErr = null; render(); return; }
+    try {
+      const r = JSON.parse(A.pythonCheck(ta.value, cur || "main.py"));
+      pyErr = r.ok ? null : r.error;
+    } catch (e) { pyErr = null; }
     render();
   }, 450);
 }
@@ -311,29 +314,27 @@ function say(t, c) {
 }
 $("tt").onclick = () => termOpen(!$("term").classList.contains("on"));
 $("tc").onclick = () => { $("out").innerHTML = ""; };
-const HELP = "help : cette aide\nclear : vider le terminal\nls : voir les fichiers\npython : lancer le fichier ouvert\npip install nom : installer un paquet (internet)\npip list : paquets installés\npip uninstall nom : retirer un paquet\nTape aussi du Python directement, par exemple 2 + 3";
+const HELP = "help : cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\necho texte : afficher du texte\npython : exécuter le fichier ouvert\npython --version : version Python\npip list : paquets intégrés\npip install nom : voir les instructions d'ajout\nTape aussi du Python directement, par exemple 2 + 3";
 
-/* ---------- Vrai Python (Pyodide, dans l'application) ---------- */
-let py = null, bh = null;
-const PK = "/pkgs";
-window.bh_ask = p => window.prompt(p || "");
-const toJs = p => { const v = p.toJs(); p.destroy(); return v; };
-const pyReady = (async () => {
-  py = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href });
-  py.setStdout({ batched: s => say(s) });
-  py.setStderr({ batched: s => say(s, "err") });
-  py.runPython(await (await fetch("bh.py")).text());
-  bh = { run: py.globals.get("run_file"), check: py.globals.get("check_syntax"), repl: py.globals.get("repl"), dossier: py.globals.get("dossier") };
-  try {
-    py.FS.mkdirTree(PK);
-    py.FS.mount(py.FS.filesystems.IDBFS, {}, PK);
-    await new Promise((ok, ko) => py.FS.syncfs(true, e => (e ? ko(e) : ok())));
-  } catch (e) {}
-  py.runPython('import sys\nif "/pkgs" not in sys.path:\n    sys.path.append("/pkgs")');
-  $("pys").textContent = "Python : prêt (fonctionne sans internet)";
-  schedCheck();
-})().catch(e => { $("pys").textContent = "Python : erreur au démarrage"; console.error(e); });
+/* ---------- Python natif (CPython embarqué dans Android) ---------- */
+const runtimeInfo = (() => {
+  try { return JSON.parse(A.pythonInfo()); } catch (e) { return {}; }
+})();
+$("pys").textContent = runtimeInfo.version
+  ? "CPython " + runtimeInfo.version + " natif prêt (hors ligne)"
+  : "Python : vérifie le démarrage du moteur natif";
 
+function displayPythonResult(raw) {
+  let r;
+  try { r = JSON.parse(raw); } catch (e) { say("Réponse Python illisible : " + e.message, "err"); return; }
+  if (r.stdout) r.stdout.replace(/\n$/, "").split("\n").forEach(x => say(x));
+  if (r.stderr) r.stderr.replace(/\n$/, "").split("\n").forEach(x => say(x, "err"));
+  if (!r.ok && r.error) {
+    const e = r.error;
+    say((e.line ? "Ligne " + e.line + " : " : "") + friendly(e.type || "Erreur", e.message || ""), "err");
+    if (e.traceback) say(e.traceback, "dim");
+  }
+}
 function friendly(type, msg) {
   let m;
   if (type === "NameError" && (m = msg.match(/name '(.+)' is not defined/))) return "« " + m[1] + " » n’existe pas. Tu ne l’as pas créé, ou il y a une faute de frappe.";
@@ -372,107 +373,78 @@ function syncBack(dir, orig) {
     });
   } catch (e) {}
 }
-async function run() {
+function run() {
   saveNow();
   termOpen(true);
-  if (!bh) {
-    say("Python se prépare, un instant…", "dim");
-    await pyReady;
-    if (!bh) { say("Python n’a pas pu démarrer. Ferme l’application et rouvre-la.", "err"); return; }
-  }
   say("$ python " + cur, "dim");
-  const dir = "/home/pyodide/" + fold, orig = {};
   try {
-    py.FS.mkdirTree(dir);
-    py.FS.readdir(dir).forEach(n => {
-      if (n === "." || n === "..") return;
-      try { if (py.FS.isFile(py.FS.stat(dir + "/" + n).mode)) py.FS.unlink(dir + "/" + n); } catch (e) {}
-    });
-    files.forEach(f => { const t = A.read(fold, f); orig[f] = t; py.FS.writeFile(dir + "/" + f, t); });
-    bh.dossier(dir);
-    const r = bh.run(dir + "/" + cur, cur);
-    if (r) showErr(toJs(r)); else say("Terminé.", "ok");
-  } catch (e) { say("Erreur interne : " + e.message, "err"); }
-  syncBack(dir, orig);
+    displayPythonResult(A.pythonRun(fold, cur, ta.value));
+  } catch (e) {
+    say("Impossible d'exécuter Python : " + e.message, "err");
+  }
 }
 $("run").onclick = run;
 
-/* ---------- pip : paquets Python, installés sur le téléphone ---------- */
-const persist = () => new Promise(ok => { try { py.FS.syncfs(false, () => ok()); } catch (e) { ok(); } });
+/* ---------- Paquets du moteur Python natif ---------- */
 function pkgList() {
-  try { return py.FS.readdir(PK).filter(n => /\.dist-info$/.test(n)).map(n => n.replace(/\.dist-info$/, "").replace(/-([^-]+)$/, " $1")); } catch (e) { return []; }
-}
-async function pipInstall(spec, seen) {
-  const name = norm(spec.split(/[<>=!~;\[( ]/)[0].trim());
-  if (!name || seen.has(name)) return;
-  seen.add(name);
-  say("Téléchargement de " + name + "…", "dim");
-  let r;
-  try { r = await fetch("https://pypi.org/pypi/" + encodeURIComponent(name) + "/json"); } catch (e) { throw new Error("Pas d’internet. Réessaie quand tu es connecté."); }
-  if (!r.ok) throw new Error("Paquet introuvable : " + name);
-  const j = await r.json();
-  const f = j.urls.find(u => u.packagetype === "bdist_wheel" && /-none-any\.whl$/.test(u.filename));
-  if (!f) throw new Error("« " + name + " » contient du code compilé : pas encore possible ici.");
-  let buf;
-  try { buf = await (await fetch(f.url)).arrayBuffer(); } catch (e) { throw new Error("Téléchargement interrompu. Réessaie."); }
-  py.unpackArchive(buf, "zip", { extractDir: PK });
-  say("Installé : " + j.info.name + " " + j.info.version, "ok");
-  for (const d of j.info.requires_dist || []) {
-    const parts = d.split(";"), cond = parts[1] || "";
-    if (/extra\s*==/.test(cond) || /(win32|Windows|darwin|Darwin)/.test(cond) || /python_version\s*<\s*["']3\./.test(cond)) continue;
-    await pipInstall(parts[0].trim(), seen);
-  }
-}
-function rmrf(p) {
-  try {
-    const st = py.FS.stat(p);
-    if (py.FS.isDir(st.mode)) { py.FS.readdir(p).filter(n => n !== "." && n !== "..").forEach(n => rmrf(p + "/" + n)); py.FS.rmdir(p); }
-    else py.FS.unlink(p);
-  } catch (e) {}
-}
-function pipRemove(a) {
-  const k = norm(a);
-  const di = py.FS.readdir(PK).find(n => /\.dist-info$/.test(n) && norm(n).startsWith(k + "-"));
-  if (!di) return "Paquet non installé : " + a;
-  try {
-    const rec = py.FS.readFile(PK + "/" + di + "/RECORD", { encoding: "utf8" });
-    const tops = new Set();
-    rec.split("\n").forEach(l => { const p = l.split(",")[0]; if (p && !p.startsWith("..")) tops.add(p.split("/")[0]); });
-    tops.forEach(t => rmrf(PK + "/" + t));
-  } catch (e) {}
-  rmrf(PK + "/" + di);
-  return "Retiré : " + a;
+  try { return JSON.parse(A.pythonPackages()).map(p => p[0] + " " + p[1]); }
+  catch (e) { return []; }
 }
 async function pip(act, args) {
-  if (!bh) await pyReady;
-  if (act === "list") { const L = pkgList(); say(L.length ? L.join("\n") : "Aucun paquet installé."); return; }
-  if (!args.length) { say("Donne un nom de paquet. Exemple : pip install requests", "err"); return; }
-  if (act === "install") {
-    const seen = new Set();
-    for (const a of args) { try { await pipInstall(a, seen); } catch (e) { say(e.message, "err"); } }
-    py.runPython("import importlib\nimportlib.invalidate_caches()");
-  } else {
-    args.forEach(a => say(pipRemove(a)));
+  if (act === "list") {
+    const L = pkgList();
+    say(L.length ? L.join("\n") : "Aucun paquet tiers installé dans cette version.");
+    return;
   }
-  await persist();
-  if ($("dr").classList.contains("on")) dRender();
+  if (act === "install") {
+    say("Ce moteur utilise CPython natif. Les paquets doivent être ajoutés au bloc pip de app/build.gradle.kts, puis intégrés lors d'une nouvelle compilation.", "err");
+    say("Les paquets nécessitant des extensions natives doivent disposer d'une version compatible Android/ARM64.", "dim");
+    return;
+  }
+  say("La suppression des paquets intégrés nécessite de modifier les dépendances du projet puis de recompiler.", "err");
 }
+
 async function command(c) {
   if (c === "help") { say(HELP); return; }
   if (c === "clear" || c === "cls") { $("out").innerHTML = ""; return; }
-  if (c === "ls") { say(files.join("\n") || "(vide)"); return; }
+  if (c === "ls" || c === "dir") { say(files.join("\n") || "(vide)"); return; }
+  if (c === "pwd") { say("/projets/" + fold); return; }
+  if (c === "python --version" || c === "python -V") {
+    say(runtimeInfo.version ? "Python " + runtimeInfo.version + " (" + runtimeInfo.implementation + ")" : "Python natif indisponible");
+    return;
+  }
   if (c === "python" || c.startsWith("python ")) {
     const f = c.slice(6).trim();
-    if (f) { if (!files.includes(f)) { say("Fichier introuvable : " + f, "err"); return; } openFile(f); }
-    await run();
+    if (f && f !== "--version" && f !== "-V") {
+      if (!files.includes(f)) { say("Fichier introuvable : " + f, "err"); return; }
+      openFile(f);
+    }
+    run();
     return;
   }
   const m = c.match(/^pip\s+(install|uninstall|list)\s*(.*)$/);
   if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
-  if (!bh) await pyReady;
-  if (!bh) { say("Python n’est pas prêt.", "err"); return; }
-  const r = bh.repl(c);
-  if (r) showErr(toJs(r));
+  const cat = c.match(/^cat\s+([A-Za-z0-9_.-]+)$/);
+  if (cat) {
+    if (!files.includes(cat[1])) { say("Fichier introuvable : " + cat[1], "err"); return; }
+    say(A.read(fold, cat[1]));
+    return;
+  }
+  const touch = c.match(/^touch\s+([A-Za-z0-9_.-]+)$/);
+  if (touch) { newFile(touch[1]); say("Fichier créé : " + touch[1], "ok"); return; }
+  const rm = c.match(/^rm\s+([A-Za-z0-9_.-]+)$/);
+  if (rm) {
+    if (!files.includes(rm[1])) { say("Fichier introuvable : " + rm[1], "err"); return; }
+    A.deleteFile(fold, rm[1]);
+    files = files.filter(x => x !== rm[1]);
+    if (cur === rm[1]) { cur = null; if (!files.length) { A.write(fold, "main.py", ""); files = ["main.py"]; } openFile(files[0]); }
+    renderTabs();
+    say("Supprimé : " + rm[1], "ok");
+    return;
+  }
+  const echo = c.match(/^echo\s+(.+)$/);
+  if (echo) { say(echo[1]); return; }
+  displayPythonResult(A.pythonRepl(fold, c));
 }
 $("cmd").addEventListener("keydown", async e => {
   if (e.key !== "Enter") return;
