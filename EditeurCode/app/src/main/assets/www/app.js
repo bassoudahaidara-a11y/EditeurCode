@@ -52,7 +52,7 @@ function openProject(name){
 function openFile(path){
   saveCurrent();currentFile=path;
   if(!openFiles.includes(path))openFiles.push(path);
-  editor.value=A.read(project,path)||"";
+  editor.value=A.read(project,path)||"";dirty=false;
   $("filePath").textContent=path;
   renderTabs();renderEditor();updatePosition();hideCompletion();setStatus("Python · "+path);
 }
@@ -344,7 +344,7 @@ function acceptCompletion(index){
 }
 function onEditorInput(){
   clearTimeout(saveTimer);saveTimer=setTimeout(saveCurrent,250);
-  renderEditor();updatePosition();showCompletion();
+  renderEditor();dirty=true;setStatus("Modifications non enregistrées");updatePosition();showCompletion();
 }
 editor.addEventListener("input",onEditorInput);
 editor.addEventListener("click",()=>{renderEditor();updatePosition();showCompletion();});
