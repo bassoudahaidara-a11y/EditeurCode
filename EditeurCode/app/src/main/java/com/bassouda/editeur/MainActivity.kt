@@ -286,8 +286,28 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun pythonPackages(): String {
-            return try { python.callAttr("installed_packages").toString() }
+            return try { python.callAttr("installed_packages", filesDir.absolutePath).toString() }
             catch (e: Exception) { "[]" }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun pythonInstallPackage(name: String): String {
+            return try { python.callAttr("install_package", name, filesDir.absolutePath).toString() }
+            catch (e: Exception) {
+                JSONObject().put("ok", false)
+                    .put("message", e.message ?: "Installation impossible").toString()
+            }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun pythonUninstallPackage(name: String): String {
+            return try { python.callAttr("uninstall_package", name, filesDir.absolutePath).toString() }
+            catch (e: Exception) {
+                JSONObject().put("ok", false)
+                    .put("message", e.message ?: "Suppression impossible").toString()
+            }
         }
 
         @JavascriptInterface
