@@ -151,6 +151,11 @@ $("dialogInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("dialogOk")
 $("newProject").onclick=()=>promptAction("Nouveau projet","mon-projet","Un dossier pour regrouper tes fichiers Python.",name=>{
   const n=cleanName(name);if(!n)return;if(!A.createFolder(n)){setStatus("Ce projet existe déjà.");return;}refreshProjects();openProject(n);
 });
+$("importProjectZip").onclick=()=>promptAction("Importer un projet ZIP","ancien-projet","Choisis un nom pour le dossier qui sera créé.",name=>{
+  const n=cleanName(name);if(!n)return;
+  if(JSON.parse(A.folders()||"[]").some(p=>p.name===n)){alert("Un projet porte déjà ce nom.");return;}
+  A.importProjectZip(n);
+});
 $("backHome").onclick=()=>{saveCurrent();refreshProjects();showScreen("home");};
 $("saveFile").onclick=()=>{saveCurrent();setStatus("Fichier enregistré");};
 $("openFiles").onclick=openDrawer;
@@ -417,6 +422,9 @@ $("fontUp").onclick=()=>{fontSize=Math.min(22,fontSize+1);document.documentEleme
 $("themeToggle").onclick=()=>{theme=theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;A.setTheme(theme==="light");try{localStorage.setItem("editeur.theme",theme);}catch(e){}};
 window.bhSaveNow=saveCurrent;
 window.bhRefreshProjects=refreshProjects;
+window.bhImportedProject=name=>{
+  refreshProjects();openProject(name);setStatus("Projet importé · "+name);
+};
 window.bhImportedFile=name=>{
   files=JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py"));
   if(!files.includes(name))files.push(name);
