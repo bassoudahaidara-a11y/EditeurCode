@@ -314,7 +314,7 @@ function say(t, c) {
 }
 $("tt").onclick = () => termOpen(!$("term").classList.contains("on"));
 $("tc").onclick = () => { $("out").innerHTML = ""; };
-const HELP = "help : cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\necho texte : afficher du texte\npython : exécuter le fichier ouvert\npython --version : version Python\npip list : paquets intégrés\npip install nom : voir les instructions d'ajout\nTape aussi du Python directement, par exemple 2 + 3";
+const HELP = "help : cette aide\nclear : vider le terminal\npwd : dossier du projet\nls : lister les fichiers\ncat fichier.py : afficher un fichier\ntouch fichier.py : créer un fichier\nrm fichier.py : supprimer un fichier\necho texte : afficher du texte\npython : exécuter le fichier ouvert\npython --version : version Python\npip list : paquets intégrés\npip install nom : installer un wheel Python universel\npip uninstall nom : retirer un paquet\nTape aussi du Python directement, par exemple 2 + 3";
 
 /* ---------- Python natif (CPython embarqué dans Android) ---------- */
 const runtimeInfo = (() => {
@@ -376,17 +376,39 @@ function pkgList() {
   catch (e) { return []; }
 }
 async function pip(act, args) {
-  if (act === "list") {
+  if (act === "list" || act === "freeze") {
     const L = pkgList();
-    say(L.length ? L.join("\n") : "Aucun paquet tiers installé dans cette version.");
+    say(L.length ? L.join("\n") : "Aucun paquet Python tiers installé.");
     return;
   }
   if (act === "install") {
-    say("Ce moteur utilise CPython natif. Les paquets doivent être ajoutés au bloc pip de app/build.gradle.kts, puis intégrés lors d'une nouvelle compilation.", "err");
-    say("Les paquets nécessitant des extensions natives doivent disposer d'une version compatible Android/ARM64.", "dim");
+    const name = (args || []).join("").trim();
+    if (!name || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name)) {
+      say("Utilisation : pip install nom_du_paquet (un paquet à la fois).", "err");
+      return;
+    }
+    say("Connexion à PyPI et recherche d'un wheel universel pour " + name + "…", "dim");
+    try {
+      const r = JSON.parse(A.pythonInstallPackage(name));
+      say(r.message || (r.ok ? "Installation terminée." : "Installation échouée."), r.ok ? "ok" : "err");
+      if (r.ok && r.version) say(r.name + " " + r.version, "ok");
+      if (r.dependencies && r.dependencies.length) {
+        say("Dépendances déclarées (à installer séparément si nécessaires) :", "dim");
+        r.dependencies.forEach(x => say("  " + x, "dim"));
+      }
+    } catch (e) { say("Erreur du gestionnaire de paquets : " + e.message, "err"); }
     return;
   }
-  say("La suppression des paquets intégrés nécessite de modifier les dépendances du projet puis de recompiler.", "err");
+  if (act === "uninstall") {
+    const name = (args || []).join("").trim();
+    if (!name) { say("Utilisation : pip uninstall nom_du_paquet", "err"); return; }
+    try {
+      const r = JSON.parse(A.pythonUninstallPackage(name));
+      say(r.message || "Opération terminée.", r.ok ? "ok" : "err");
+    } catch (e) { say("Suppression impossible : " + e.message, "err"); }
+    return;
+  }
+  say("Commandes : pip list, pip freeze, pip install nom, pip uninstall nom", "dim");
 }
 
 async function command(c) {
@@ -407,7 +429,7 @@ async function command(c) {
     run();
     return;
   }
-  const m = c.match(/^pip\s+(install|uninstall|list)\s*(.*)$/);
+  const m = c.match(/^(?:python\s+-m\s+)?pip\s+(install|uninstall|list|freeze)\s*(.*)$/);
   if (m) { await pip(m[1], m[2].trim().split(/\s+/).filter(Boolean)); return; }
   const cat = c.match(/^cat\s+([A-Za-z0-9_.-]+)$/);
   if (cat) {
@@ -427,7 +449,7 @@ async function command(c) {
     say("Supprimé : " + rm[1], "ok");
     return;
   }
-  const shellCommand = /^(pwd|ls|dir|cat|touch|rm|mkdir|cp|mv|find|grep|head|tail|wc|echo|printf|date|whoami|uname|env|which|stat|du|df|sort|uniq|cut|tr|sed|awk|chmod|test|file|tree|xargs|tar|zip|unzip|sh)(\s|$)/.test(c);
+  const shellCommand = /^(pwd|ls|dir|cat|touch|rm|mkdir|rmdir|cp|mv|find|grep|head|tail|wc|echo|printf|date|whoami|id|uname|env|printenv|which|command|stat|du|df|sort|uniq|cut|tr|sed|awk|chmod|test|file|tree|xargs|tar|zip|unzip|sh|bash|git|curl|wget|ps|kill|sqlite3|toybox|busybox|getprop|logcat|am|pm|settings|node|npm|php|ruby|java|javac|clang|gcc|make|cmake)(\s|$)/.test(c);
   if (shellCommand) {
     try {
       const result = JSON.parse(A.shell(c, fold));
