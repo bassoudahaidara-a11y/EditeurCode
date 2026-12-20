@@ -153,7 +153,6 @@ $("newProject").onclick=()=>promptAction("Nouveau projet","mon-projet","Un dossi
 });
 $("importProjectZip").onclick=()=>promptAction("Importer un projet ZIP","ancien-projet","Choisis un nom pour le dossier qui sera créé.",name=>{
   const n=cleanName(name);if(!n)return;
-  if(JSON.parse(A.folders()||"[]").some(p=>p.name===n)){alert("Un projet porte déjà ce nom.");return;}
   A.importProjectZip(n);
 });
 $("backHome").onclick=()=>{saveCurrent();refreshProjects();showScreen("home");};
