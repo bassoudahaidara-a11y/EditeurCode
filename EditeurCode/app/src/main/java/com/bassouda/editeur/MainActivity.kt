@@ -234,7 +234,7 @@ class MainActivity : Activity() {
                         } catch (_: Exception) { success = false }
                     }
                 }
-                success
+                return success
             }
             copyDirectory(source, target)
         } catch (_: Exception) { false }
