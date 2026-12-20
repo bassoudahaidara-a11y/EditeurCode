@@ -14,6 +14,7 @@ EditeurCode est un environnement de programmation Android orienté vers Python, 
 ### Python natif
 - CPython 3.13 intégré avec Chaquopy 17.2, compilé pour Android ARM64 (`arm64-v8a`).
 - Exécution hors ligne des scripts et console Python persistante par projet.
+- Limite de 30 secondes pour interrompre les boucles Python qui tournent sans fin (les appels bloqués dans du code natif ne sont pas toujours interruptibles).
 - `input()` affiche une boîte de saisie Android.
 - Commandes prises en charge : `python`, `python fichier.py`, `python -c "print(2+3)"`, `python --version`.
 - Les paquets Python installés par l'utilisateur sont conservés dans le stockage privé de l'application.
@@ -28,7 +29,8 @@ EditeurCode est un environnement de programmation Android orienté vers Python, 
 ### Terminal Android
 Le terminal exécute les commandes disponibles dans `/system/bin/sh`, dans le dossier du projet. Il comprend notamment les commandes usuelles `pwd`, `ls`, `cat`, `touch`, `rm`, `mkdir`, `cp`, `mv`, `find`, `grep`, `head`, `tail`, `wc`, `date`, `uname`, `tar`, `zip` et `unzip`, si elles sont présentes sur l'appareil.
 
-- Historique des dernières commandes avec les flèches haut/bas.
+- Historique des dernières commandes avec les flèches haut/bas ou la commande `history`.
+- Navigation dans les sous-dossiers avec `cd`.
 - Sortie standard et erreurs affichées dans le terminal.
 - Limite de 12 secondes par commande pour éviter de bloquer l'application.
 - Les commandes s'exécutent avec les permissions normales de l'application, sans root.
@@ -37,8 +39,13 @@ Le terminal exécute les commandes disponibles dans `/system/bin/sh`, dans le do
 
 ### Projets
 - Chaque projet reste dans l'espace privé de l'application.
+- Import d'une archive ZIP avec vérification des chemins, limite de 5 000 entrées et 50 Mo décompressés.
 - Export d'un projet complet en archive ZIP via le menu de partage Android.
-- Les sous-dossiers créés dans le projet sont inclus dans l'archive.
+- Les sous-dossiers et fichiers imbriqués sont inclus dans l'import et l'export.
+
+## Nature du moteur Python
+
+Le moteur est **CPython 3.13 réel**, intégré à l'application Android avec Chaquopy. Il n'est pas un interpréteur WebAssembly, mais il ne s'agit pas non plus d'une installation Python système accessible à toutes les autres applications : son exécutable et ses bibliothèques vivent dans l'espace privé d'EditeurCode.
 
 ## Limites connues
 - La compilation confirme que le code Android est constructible, mais un test sur le téléphone physique reste nécessaire.
