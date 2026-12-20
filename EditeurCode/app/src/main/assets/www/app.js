@@ -13,11 +13,11 @@ try{fontSize=Math.min(22,Math.max(12,Number(localStorage.getItem("editeur.font")
 
 function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===id));}
 function saveCurrent(){
-  if(!project||!currentFile)return;
-  try{
-    if(A.write(project,currentFile,editor.value)){dirty=false;setStatus("Enregistré · "+currentFile);}
-    else setStatus("Enregistrement impossible");
-  }catch(e){setStatus("Erreur d'enregistrement");}
+ if(!project||!currentFile)return true;
+ try{
+  if(A.write(project,currentFile,editor.value)){dirty=false;setStatus("Enregistré · "+currentFile);renderTabs();return true;}
+  setStatus("Échec d'enregistrement : garde ce fichier ouvert.");return false;
+ }catch(e){setStatus("Erreur d'enregistrement : garde ce fichier ouvert.");return false;}
 }
 function setStatus(text){$("statusMessage").textContent=text;}
 function refreshProjects(){
@@ -42,7 +42,7 @@ function refreshProjects(){
   });
 }
 function openProject(name){
-  saveCurrent();project=name;
+  if(!saveCurrent())return;project=name;
   files=JSON.parse(A.files(name)||"[]").filter(x=>x.toLowerCase().endsWith(".py"));
   if(!files.length){A.write(project,"main.py","# "+project+"\n\n");files=["main.py"];}
   openFiles=[];currentFile=null;
@@ -50,16 +50,16 @@ function openProject(name){
   openFile(files[0]);renderTree();
 }
 function openFile(path){
-  saveCurrent();currentFile=path;
+  if(!saveCurrent())return false;currentFile=path;
   if(!openFiles.includes(path))openFiles.push(path);
   editor.value=A.read(project,path)||"";dirty=false;
   $("filePath").textContent=path;
-  renderTabs();renderEditor();updatePosition();hideCompletion();setStatus("Python · "+path);
+  renderTabs();renderEditor();updatePosition();hideCompletion();setStatus("Python · "+path);return true;
 }
 function renderTabs(){
   const host=$("tabs");host.innerHTML="";
   openFiles.forEach(path=>{
-    const item=document.createElement("div");item.className="tab-item"+(path===currentFile?" active":"");
+    const item=document.createElement("div");item.className="tab-item"+(path===currentFile?" active":"")+(path===currentFile&&dirty?" tab-dirty":"");
     const open=document.createElement("button");open.className="tab-open";open.textContent=path.split("/").pop();open.title=path;
     open.onclick=()=>openFile(path);
     const close=document.createElement("button");close.className="tab-close";close.textContent="×";close.setAttribute("aria-label","Fermer "+path);
@@ -69,7 +69,7 @@ function renderTabs(){
 }
 function closeTab(path){
   if(openFiles.length===1){setStatus("Garde au moins un fichier ouvert.");return;}
-  saveCurrent();openFiles=openFiles.filter(x=>x!==path);
+  if(!saveCurrent())return;openFiles=openFiles.filter(x=>x!==path);
   if(currentFile===path){currentFile=null;openFile(openFiles[openFiles.length-1]);}
   else renderTabs();
 }
@@ -155,7 +155,7 @@ $("importProjectZip").onclick=()=>promptAction("Importer un projet ZIP","ancien-
   const n=cleanName(name);if(!n)return;
   A.importProjectZip(n);
 });
-$("backHome").onclick=()=>{saveCurrent();refreshProjects();showScreen("home");};
+$("backHome").onclick=()=>{if(!saveCurrent())return;refreshProjects();showScreen("home");};
 $("saveFile").onclick=()=>{saveCurrent();setStatus("Fichier enregistré");};
 $("openFiles").onclick=openDrawer;
 $("closeDrawer").onclick=closeDrawer;$("drawerShade").onclick=closeDrawer;
@@ -209,44 +209,33 @@ const BUILTIN_SIGNATURES={
   type:"type(objet)"
 };
 function syntaxHighlight(source){
-  const lines=source.split("\n");let triple=null;
-  const out=lines.map((line,index)=>{
-    let html="",i=0;
-    while(i<line.length){
-      if(triple){
-        const end=line.indexOf(triple,i);
-        if(end<0){html+='<span class="tok-string">'+esc(line.slice(i))+'</span>';i=line.length;continue;}
-        html+='<span class="tok-string">'+esc(line.slice(i,end+3))+'</span>';i=end+3;triple=null;continue;
-      }
-      const rest=line.slice(i);
-      if(rest.startsWith("#")){html+='<span class="tok-comment">'+esc(rest)+'</span>';break;}
-      const tri=rest.startsWith('"""')?'"""':rest.startsWith("'''")?"'''":null;
-      if(tri){const end=line.indexOf(tri,i+3);if(end<0){triple=tri;html+='<span class="tok-string">'+esc(rest)+'</span>';break;}html+='<span class="tok-string">'+esc(line.slice(i,end+3))+'</span>';i=end+3;continue;}
-      const ch=line[i];
-      if(ch==="'"||ch==='"'){
-        let j=i+1;while(j<line.length){if(line[j]==="\\"){j+=2;continue;}if(line[j]===ch){j++;break;}j++;}
-        html+='<span class="tok-string">'+esc(line.slice(i,j))+'</span>';i=j;continue;
-      }
-      const number=rest.match(/^\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b/);
-      if(number){html+='<span class="tok-number">'+esc(number[0])+'</span>';i+=number[0].length;continue;}
-      const word=rest.match(/^[A-Za-z_]\w*/);
-      if(word){
-        const w=word[0],after=line.slice(i+w.length),before=line.slice(0,i);
-        let cls=KEYWORDS.has(w)?"tok-key":BUILTIN_SET.has(w)?"tok-builtin":/^\s*\(/.test(after)||/\bdef\s+$/.test(before)?"tok-func":/\bclass\s+$/.test(before)?"tok-class":/^\s*=/.test(after)&&/^[A-Z]/.test(w)?"tok-class":"";
-        html+=cls?'<span class="'+cls+'">'+esc(w)+'</span>':esc(w);i+=w.length;continue;
-      }
-      html+=esc(ch);i++;
-    }
-    const indent=line.match(/^[ \t]*/)[0];let body=html;
-    if(indent.length){const raw=esc(indent);const restHtml=html.slice(raw.length);body='<span class="indent-guides">'+raw+'</span>'+restHtml;}
-    if(index+1===activeLineNumber()){body='<span class="active-line">'+(body||" ")+'</span>';}
-    if(diagnosticsList.some(d=>d.line===index+1))body='<span class="error-line">'+body+'</span>';
-    return body||" ";
-  });
-  return out.join("\n")+"\n";
+ const lines=source.split("\n");let triple=null;
+ const out=lines.map((line,index)=>{
+  let html="",i=0;
+  while(i<line.length){
+   if(triple){const end=line.indexOf(triple,i);if(end<0){html+='<span class="tok-string">'+esc(line.slice(i))+'</span>';i=line.length;continue;}html+='<span class="tok-string">'+esc(line.slice(i,end+3))+'</span>';i=end+3;triple=null;continue;}
+   const rest=line.slice(i);
+   if(rest.startsWith("#")){html+='<span class="tok-comment">'+esc(rest)+'</span>';break;}
+   const deco=rest.match(/^@[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/);if(deco){html+='<span class="tok-class">'+esc(deco[0])+'</span>';i+=deco[0].length;continue;}
+   const prefix=rest.match(/^[rRuUbBfF]{0,2}(?=['"])/),p=prefix?prefix[0]:"",qpos=i+p.length;
+   const tri=line.slice(qpos,qpos+3);if(tri==='"""'||tri==="'''"){const e=line.indexOf(tri,qpos+3);if(e<0){triple=tri;html+='<span class="tok-string">'+esc(rest)+'</span>';break;}html+='<span class="tok-string">'+esc(line.slice(i,e+3))+'</span>';i=e+3;continue;}
+   const ch=line[qpos];if(ch==="'"||ch==='"'){let j=qpos+1;while(j<line.length){if(line[j]==="\\"){j+=2;continue;}if(line[j]===ch){j++;break;}j++;}html+='<span class="tok-string">'+esc(line.slice(i,j))+'</span>';i=j;continue;}
+   const number=rest.match(/^(?:0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?j?)/);if(number){html+='<span class="tok-number">'+esc(number[0])+'</span>';i+=number[0].length;continue;}
+   const word=rest.match(/^[A-Za-z_]\w*/);if(word){const w=word[0],after=line.slice(i+w.length),before=line.slice(0,i);let cls=KEYWORDS.has(w)?"tok-key":BUILTIN_SET.has(w)?"tok-builtin":/\bdef\s+$/.test(before)||/^\s*\(/.test(after)?"tok-func":/\bclass\s+$/.test(before)||/^__[A-Za-z0-9_]+__$/.test(w)?"tok-class":"";html+=cls?'<span class="'+cls+'">'+esc(w)+'</span>':esc(w);i+=w.length;continue;}
+   if("+-*/%=<>!&|^~".includes(rest[0])){const op=rest.match(/^(?:\*\*|\/\/|<<|>>|==|!=|<=|>=|:=|[-+*/%=<>!&|^~]+)/)[0];html+='<span class="tok-op">'+esc(op)+'</span>';i+=op.length;continue;}
+   html+=esc(rest[0]);i++;
+  }
+  const indent=line.match(/^[ \t]*/)[0];let body=html;if(indent.length){const raw=esc(indent);body='<span class="indent-guides">'+raw+'</span>'+html.slice(raw.length);}
+  if(index+1===activeLineNumber())body='<span class="active-line">'+(body||" ")+'</span>';
+  if(diagnosticsList.some(d=>d.line===index+1))body='<span class="error-line">'+body+'</span>';
+  return body||" ";
+ });
+ return out.join("\n")+"\n";
 }
 function activeLineNumber(){const p=editor.selectionStart;return editor.value.slice(0,p).split("\n").length;}
-function basicDiagnostics(source){
+function basicDiagnostics(source){return window.PythonEditorEngine.analyze(source);}
+/* Legacy diagnostic implementation removed. */
+function legacyDiagnostics(source){
   const out=[],lines=source.split("\n");let stack=[],quote=null,triple=null,previousBlock=null;
   lines.forEach((line,i)=>{
     for(let j=0;j<line.length;j++){
@@ -296,7 +285,7 @@ function updatePosition(){
   $("position").textContent="Ln "+row.length+", Col "+(row[row.length-1].length+1);
 }
 function hideCompletion(){$("completion").hidden=true;completionItems=[];completionIndex=0;}
-function findCompletions(){
+function legacyFindCompletions(){
   const pos=editor.selectionStart,before=editor.value.slice(0,pos),line=before.slice(before.lastIndexOf("\n")+1);
   const member=line.match(/\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)?$/);
   if(member&&MODULE_MEMBERS[member[1]]){
@@ -354,8 +343,8 @@ function acceptCompletion(index){
   const start=pos-m[0].length;editor.setRangeText(item.insert,start,pos,"end");hideCompletion();editor.focus();onEditorInput();
 }
 function onEditorInput(){
-  clearTimeout(saveTimer);saveTimer=setTimeout(saveCurrent,250);
-  renderEditor();dirty=true;setStatus("Modifications non enregistrées");updatePosition();showCompletion();
+  clearTimeout(saveTimer);saveTimer=setTimeout(saveCurrent,800);
+  dirty=true;renderTabs();renderEditor();setStatus("Modifications non enregistrées");updatePosition();showCompletion();
 }
 editor.addEventListener("input",onEditorInput);
 editor.addEventListener("click",()=>{renderEditor();updatePosition();showCompletion();});
@@ -432,7 +421,7 @@ window.bhImportedFile=name=>{
 window.bhBack=()=>{
   if($("dialog").classList.contains("open")){closeDialog();resetDialog();return true;}
   if($("drawer").classList.contains("open")){closeDrawer();return true;}
-  if($("workspace").classList.contains("active")){saveCurrent();refreshProjects();showScreen("home");return true;}
+  if($("workspace").classList.contains("active")){if(!saveCurrent())return true;refreshProjects();showScreen("home");return true;}
   return false;
 };
 document.documentElement.dataset.theme=theme;
@@ -445,14 +434,42 @@ function basicDiagnostics(source){return window.PythonEditorEngine.analyze(sourc
 function findCompletions(){return window.PythonEditorEngine.complete(editor.value,editor.selectionStart);}
 const saveCurrentBase=saveCurrent;
 function historyKey(){return "editeur.history."+project+"."+currentFile;}
-function recordHistory(){if(!project||!currentFile)return;try{let k=historyKey(),a=JSON.parse(localStorage.getItem(k)||"[]"),v=editor.value;if(a.length&&a[a.length-1].value===v)return;a.push({time:Date.now(),value:v});while(a.length>20)a.shift();localStorage.setItem(k,JSON.stringify(a));}catch(e){}}
-saveCurrent=function(){saveCurrentBase();if(!dirty)recordHistory();};
+function recordHistory(){if(!project||!currentFile)return false;try{let k=historyKey(),a=JSON.parse(localStorage.getItem(k)||"[]"),v=editor.value;if(a.length&&a[a.length-1].value===v)return;a.push({time:Date.now(),value:v});while(a.length>20)a.shift();localStorage.setItem(k,JSON.stringify(a));}catch(e){}}
+saveCurrent=function(){const ok=saveCurrentBase();if(ok&&!dirty)recordHistory();return ok;};
 function gotoLine(n){n=Math.max(1,Math.min(editor.value.split("\n").length,Number(n)||1));let p=editor.value.split("\n").slice(0,n-1).join("\n").length+(n>1?1:0);editor.focus();editor.setSelectionRange(p,p);editor.scrollTop=Math.max(0,(n-2)*parseFloat(getComputedStyle(editor).lineHeight));refreshCursor();}
 function currentWord(){let p=editor.selectionStart,s=editor.value,a=p,b=p;while(a>0&&/[A-Za-z_0-9]/.test(s[a-1]))a--;while(b<s.length&&/[A-Za-z_0-9]/.test(s[b]))b++;return s.slice(a,b);}
 $("toolFormat").onclick=()=>{let before=editor.value,after=window.PythonEditorEngine.formatIndent(before);if(after!==before){editor.value=after;onEditorInput();saveCurrent();setStatus("Indentation normalisée");}else setStatus("Aucune modification nécessaire");};
-$("toolGoTo").onclick=()=>{let defs=window.PythonEditorEngine.definitions(editor.value),opts=defs.map(x=>x.name+" — ligne "+x.line).join("\n"),choice=prompt("Numéro de ligne ou définition à ouvrir :\n"+(opts||"Aucune fonction ou classe détectée."));if(!choice)return;let d=defs.find(x=>x.name===choice.trim()||x.name+" — ligne "+x.line===choice.trim());gotoLine(d?d.line:choice);};
+$("toolGoTo").onclick=()=>{const value=prompt("Numéro de ligne à ouvrir :");if(value)gotoLine(value);};
 $("toolDocs").onclick=()=>{let n=currentWord()||prompt("Nom d'une fonction, d'un mot-clé ou d'un module Python :");if(n)alert(window.PythonEditorEngine.documentation(n));};
 $("toolSearch").onclick=()=>{let q=prompt("Texte à rechercher dans le projet Python :");if(!q)return;let hits=[];JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py")).forEach(path=>{let src=path===currentFile?editor.value:(A.read(project,path)||"");src.split("\n").forEach((line,i)=>{if(line.toLowerCase().includes(q.toLowerCase()))hits.push({path,line:i+1,text:line.trim()});});});if(!hits.length){alert("Aucun résultat.");return;}let choice=prompt(hits.slice(0,40).map((x,i)=>(i+1)+". "+x.path+":"+x.line+" "+x.text).join("\n")+"\n\nNuméro du résultat :");let hit=hits[Number(choice)-1];if(!hit)return;if(hit.path!==currentFile)openFile(hit.path);gotoLine(hit.line);};
 $("toolHistory").onclick=()=>{if(!project||!currentFile)return;let a=[];try{a=JSON.parse(localStorage.getItem(historyKey())||"[]");}catch(e){}if(!a.length){alert("Aucun historique pour ce fichier.");return;}let choice=prompt("Historique (20 versions maximum) :\n"+a.map((x,i)=>(i+1)+". "+new Date(x.time).toLocaleString()).join("\n")+"\n\nNuméro à restaurer :");let item=a[Number(choice)-1];if(!item||!confirm("Restaurer cette ancienne version ?"))return;editor.value=item.value;onEditorInput();saveCurrent();setStatus("Ancienne version restaurée");};
+$("toolReplace").onclick=searchReplaceProject;
+$("toolOutline").onclick=showOutline;
+$("toolRefs").onclick=showReferences;
+
+function projectPythonFiles(){return JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py"));}
+function searchReplaceProject(){
+ const query=prompt("Texte exact à rechercher (respecte les majuscules) :");if(query===null||query==="")return;
+ const replacement=prompt("Remplacer par :");if(replacement===null)return;
+ if(!saveCurrent())return;
+ const matches=[];projectPythonFiles().forEach(path=>{const src=path===currentFile?editor.value:(A.read(project,path)||"");const count=src.split(query).length-1;if(count)matches.push({path,src,count});});
+ const total=matches.reduce((n,x)=>n+x.count,0);if(!total){alert("Aucune occurrence trouvée.");return;}
+ if(!confirm("Remplacer "+total+" occurrence(s) dans "+matches.length+" fichier(s) Python ?"))return;
+ let changed=0;for(const item of matches){const updated=item.src.split(query).join(replacement);if(updated!==item.src){if(!A.write(project,item.path,updated)){alert("Échec d'écriture dans "+item.path+". Les autres fichiers déjà traités ont été enregistrés.");return;}changed+=item.count;if(item.path===currentFile){editor.value=updated;dirty=false;}}}
+ renderEditor();renderTabs();setStatus(changed+" remplacement(s) effectué(s)");alert(changed+" remplacement(s) effectué(s).");
+}
+function showOutline(){
+ const defs=window.PythonEditorEngine.definitions(editor.value);if(!defs.length){alert("Aucune fonction ou classe détectée dans ce fichier.");return;}
+ const choice=prompt("Structure du fichier — indique un nom ou un numéro :\n"+defs.map((d,i)=>(i+1)+". "+d.kind+" "+d.name+" — ligne "+d.line).join("\n"));
+ if(!choice)return;const d=defs.find(x=>x.name===choice.trim())||defs[Number(choice)-1];if(d)gotoLine(d.line);
+}
+function showReferences(){
+ const name=currentWord();if(!name){alert("Place le curseur sur un nom Python ou sélectionne-le.");return;}
+ const refs=[];projectPythonFiles().forEach(path=>{const src=path===currentFile?editor.value:(A.read(project,path)||"");window.PythonEditorEngine.references(src,name).forEach(x=>refs.push({path,line:x.line,column:x.column}));});
+ if(!refs.length){alert("Aucune référence trouvée pour "+name+".");return;}
+ const choice=prompt("Occurrences de « "+name+" » :\n"+refs.slice(0,80).map((r,i)=>(i+1)+". "+r.path+":"+r.line).join("\n")+"\n\nNuméro à ouvrir :");
+ const hit=refs[Number(choice)-1];if(!hit)return;if(hit.path!==currentFile&&!openFile(hit.path))return;gotoLine(hit.line);
+}
+
 window.bhRunEditorChecks=()=>window.PythonEditorEngine.analyze(editor.value);
 
