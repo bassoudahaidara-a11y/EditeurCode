@@ -258,7 +258,7 @@ function basicDiagnostics(source){
     const t=line.trim(),indent=(line.match(/^[ \t]*/)||[""])[0].length;
     if(!t||t.startsWith("#"))return;
     if(previousBlock&&indent<=previousBlock.indent)out.push({line:i+1,message:"Cette ligne devrait probablement être indentée après l'instruction précédente."});
-    if(/^(async\s+def|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(t)&&!t.endsWith(":")&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
+    if(/^(async\s+def|if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/.test(t)&&!/:\\s*(#.*)?$/.test(t)&&!t.endsWith("\\"))out.push({line:i+1,message:"Il manque probablement « : » à la fin de cette instruction."});
     if(/^(def|class|if|elif|for|while|try|with|match)\s*:?\s*$/.test(t))out.push({line:i+1,message:"Cette instruction est incomplète."});
     previousBlock=/:\\s*(#.*)?$/.test(t)?{indent}:null;
   });
@@ -266,6 +266,7 @@ function basicDiagnostics(source){
   if(quote||triple)out.push({line:lines.length,message:"Chaîne de caractères non terminée."});
   return out;
 }
+
 function renderEditor(){
   const source=editor.value,lines=source.split("\n");
   $("highlight").innerHTML=syntaxHighlight(source);
@@ -356,10 +357,10 @@ editor.addEventListener("keydown",e=>{
   if(e.ctrlKey&&e.key==="/"){
     e.preventDefault();
     const start=editor.selectionStart,end=editor.selectionEnd,value=editor.value;
-    const lineStart=value.lastIndexOf("\\n",start-1)+1,lineEnd=value.indexOf("\\n",end),finish=lineEnd<0?value.length:lineEnd;
-    const selected=value.slice(lineStart,finish),lines=selected.split("\\n");
-    const uncomment=lines.every(line=>/^\\s*#/.test(line)||!line.trim());
-    const changed=lines.map(line=>uncomment?line.replace(/^([ \\t]*)# ?/,"$1"):line.replace(/^([ \\t]*)/,"$1# ")).join("\\n");
+    const lineStart=value.lastIndexOf("\n",start-1)+1,lineEnd=value.indexOf("\n",end),finish=lineEnd<0?value.length:lineEnd;
+    const selected=value.slice(lineStart,finish),lines=selected.split("\n");
+    const uncomment=lines.every(line=>/^\s*#/.test(line)||!line.trim());
+    const changed=lines.map(line=>uncomment?line.replace(/^([ \t]*)# ?/,"$1"):line.replace(/^([ \t]*)/,"$1# ")).join("\n");
     editor.setRangeText(changed,lineStart,finish,"select");onEditorInput();return;
   }
   if(!$("completion").hidden){
