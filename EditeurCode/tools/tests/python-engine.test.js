@@ -1,5 +1,5 @@
 "use strict";
-const test=require("node:test"),assert=require("node:assert/strict");global.window=global;require("../../app/src/main/assets/www/python-engine.js");const E=global.PythonEditorEngine;
+const test=require("node:test"),assert=require("node:assert/strict");global.window=global;require("../../../app/src/main/assets/www/python-engine.js");const E=global.PythonEditorEngine;
 test("tokenizer",()=>assert.ok(E.tokenize("def f():").tokens.some(t=>t.value==="def"&&t.type==="keyword")));
 test("bracket diagnostic",()=>assert.ok(E.analyze("print((1)").some(x=>x.message.includes("non fermé"))));
 test("missing colon",()=>assert.ok(E.analyze("if x > 2\n    print(x)").some(x=>x.message.includes("Deux-points"))));
