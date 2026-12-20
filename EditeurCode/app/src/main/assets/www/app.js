@@ -346,7 +346,7 @@ function friendly(type, msg) {
   if (type === "KeyError") return "Cette clé n’existe pas dans le dictionnaire.";
   if (type === "FileNotFoundError") return "Fichier introuvable.";
   if (type === "AttributeError") return "Cet objet n’a pas cette fonction ou cette valeur.";
-  if (type === "ModuleNotFoundError" && (m = msg.match(/No module named '([^'.]+)/))) return "Le module « " + m[1] + " » n’est pas installé. Tape dans le terminal : pip install " + m[1];
+  if (type === "ModuleNotFoundError" && (m = msg.match(/No module named '([^'.]+)/))) return "Le module « " + m[1] + " » n’est pas inclus dans cette version de l’application.";
   if (type === "TimeoutError") return "Ton programme tourne depuis plus de 30 secondes. Il y a peut-être une boucle infinie.";
   if (type === "KeyboardInterrupt") return "Programme arrêté.";
   if (type === "RecursionError") return "Une fonction s’appelle elle-même sans jamais s’arrêter.";
@@ -357,22 +357,7 @@ function showErr(e) {
   say((e[0] ? "Ligne " + e[0] + " : " : "") + friendly(e[1], e[2] || ""), "err");
   if (e[3]) say(e[3], "dim");
 }
-function syncBack(dir, orig) {
-  try {
-    py.FS.readdir(dir).forEach(n => {
-      if (n === cur || !/^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,59}$/.test(n)) return;
-      const p = dir + "/" + n;
-      let st;
-      try { st = py.FS.stat(p); } catch (e) { return; }
-      if (!py.FS.isFile(st.mode)) return;
-      let t;
-      try { t = py.FS.readFile(p, { encoding: "utf8" }); } catch (e) { return; }
-      if (t.indexOf("\u0000") >= 0 || orig[n] === t) return;
-      A.write(fold, n, t);
-      if (!files.includes(n)) { files.push(n); files.sort(); renderTabs(); }
-    });
-  } catch (e) {}
-}
+
 function run() {
   saveNow();
   termOpen(true);
