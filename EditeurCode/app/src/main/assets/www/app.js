@@ -128,6 +128,11 @@ $("nw").onclick = () => ask("Nom du nouveau dossier", "mes-projets", v => {
   openFolder(n);
 });
 $("op").onclick = () => $("rh").scrollIntoView({ behavior: "smooth" });
+$("im").onclick = () => ask("Nom du projet importé", "mon-projet", v => {
+  const n = clean(v);
+  if (!n) return;
+  try { A.importProject(n); } catch (e) { say("Import impossible : " + e.message, "err"); }
+});
 $("bk").onclick = () => { saveNow(); recents(); show("home"); };
 
 /* ---------- Couleurs et correcteur ---------- */
@@ -633,6 +638,7 @@ window.bhBack = () => {
 
 /* ---------- Démarrage ---------- */
 window.bhSaveNow = saveNow;
+window.bhRefreshProjects = recents;
 theme();
 recents();
 termOpen(false);
