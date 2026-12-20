@@ -1,55 +1,57 @@
 # EditeurCode — environnement de développement Android
 
-EditeurCode est un éditeur de code pour Android avec un interpréteur Python natif et un terminal de projet.
+EditeurCode est un environnement de programmation Android orienté vers Python, avec éditeur, projets locaux, console interactive et accès au shell Android.
 
-## Moteur Python
-- CPython 3.13 embarqué nativement avec Chaquopy 17.2.
-- Compilation pour Android ARM64 (arm64-v8a).
-- Bibliothèque standard Python disponible, sous réserve des restrictions propres à Android.
-- Exécution des scripts hors ligne.
-- Console Python persistante par projet.
-- La fonction `input()` ouvre une boîte de saisie Android.
-- Les projets sont stockés dans l'espace privé de l'application.
+## Fonctionnalités
 
-## Terminal intégré
-Le terminal utilise le shell Android `/system/bin/sh` pour les commandes système disponibles sur l'appareil. Chaque commande démarre dans le dossier du projet et dispose d'un délai maximal de 12 secondes. Les commandes s'exécutent avec les permissions normales de l'application, sans accès root.
+### Éditeur
+- Éditeur avec coloration syntaxique Python, numéros de lignes et détection de plusieurs erreurs courantes.
+- Indentation automatique, touches rapides, parenthèses et guillemets automatiques en option.
+- Plusieurs fichiers par projet, ouverture, création, suppression, renommage et partage d'un fichier.
+- Sauvegarde automatique pendant l'édition et lorsque l'application passe en arrière-plan.
+- Thème clair/sombre, taille de texte et préférences mémorisées.
 
-Exemples de commandes :
-- `help`, `clear`, `pwd`, `ls`
-- `cat fichier.py`, `touch fichier.py`, `rm fichier.py`
-- `mkdir dossier`, `cp source destination`, `mv source destination`
-- `find`, `grep`, `head`, `tail`, `wc`, `date`, `uname`
-- `python`, `python fichier.py`, `python --version`
-- expressions et instructions Python directement dans la console
-- `pip list` pour afficher les bibliothèques Python intégrées
+### Python natif
+- CPython 3.13 intégré avec Chaquopy 17.2, compilé pour Android ARM64 (`arm64-v8a`).
+- Exécution hors ligne des scripts et console Python persistante par projet.
+- `input()` affiche une boîte de saisie Android.
+- Commandes prises en charge : `python`, `python fichier.py`, `python -c "print(2+3)"`, `python --version`.
+- Les paquets Python installés par l'utilisateur sont conservés dans le stockage privé de l'application.
 
-Les outils présents dans le shell Android dépendent de la version du système. Ce n'est pas une distribution Linux complète et les commandes propres à Termux ne sont pas automatiquement disponibles.
+### Gestion des paquets Python
+- `pip list`, `pip freeze`, `pip install nom`, `pip uninstall nom`.
+- Téléchargement depuis PyPI lorsque la connexion Internet est disponible.
+- Installation limitée aux wheels universels `py3-none-any` et `py2.py3-none-any`, avec une taille maximale de 20 Mo.
+- Les dépendances annoncées par un paquet sont affichées, mais doivent être installées séparément.
+- Les paquets contenant du code natif (par exemple certaines bibliothèques scientifiques) ne peuvent pas être installés par ce gestionnaire. Ils doivent être intégrés avec Chaquopy au moment de la construction, s'ils sont compatibles Android/ARM64.
 
-## Bibliothèques Python
-Chaquopy intègre les dépendances pendant la compilation. Pour ajouter une bibliothèque, déclare-la dans le bloc `pip` de `app/build.gradle.kts`, puis recompile l'APK :
+### Terminal Android
+Le terminal exécute les commandes disponibles dans `/system/bin/sh`, dans le dossier du projet. Il comprend notamment les commandes usuelles `pwd`, `ls`, `cat`, `touch`, `rm`, `mkdir`, `cp`, `mv`, `find`, `grep`, `head`, `tail`, `wc`, `date`, `uname`, `tar`, `zip` et `unzip`, si elles sont présentes sur l'appareil.
 
-```kotlin
-chaquopy {
-    defaultConfig {
-        version = "3.13"
-        pip {
-            install("requests")
-        }
-    }
-}
-```
+- Historique des dernières commandes avec les flèches haut/bas.
+- Sortie standard et erreurs affichées dans le terminal.
+- Limite de 12 secondes par commande pour éviter de bloquer l'application.
+- Les commandes s'exécutent avec les permissions normales de l'application, sans root.
 
-Toutes les bibliothèques PyPI ne sont pas compatibles Android. Les extensions natives doivent proposer une version compatible Android ARM64. L'installation arbitraire d'un paquet directement depuis le terminal de l'application n'est pas encore prise en charge.
+**Important :** le shell Android n'est pas Termux et ne fournit pas automatiquement Linux, Git, Node.js, Java, C/C++, PHP ou Ruby. Ajouter un nom de commande à la liste de l'interface ne l'installe pas sur Android : l'exécutable doit déjà être disponible dans le système.
 
-## Compilation APK
-Le workflow GitHub Actions est dans `.github/workflows/build.yml`.
-1. Ouvrir l'onglet **Actions** du dépôt.
-2. Lancer **Build APK** sur la branche `master`.
-3. Télécharger l'artifact `EditeurCode-apk` lorsque la compilation réussit.
+### Projets
+- Chaque projet reste dans l'espace privé de l'application.
+- Export d'un projet complet en archive ZIP via le menu de partage Android.
+- Les sous-dossiers créés dans le projet sont inclus dans l'archive.
+
+## Limites connues
+- La compilation confirme que le code Android est constructible, mais un test sur le téléphone physique reste nécessaire.
+- Certaines fonctions de la bibliothèque standard Python ne sont pas disponibles sur Android (par exemple les interfaces graphiques de bureau comme Tkinter).
+- Les bibliothèques Python qui exigent des extensions natives doivent avoir une distribution Android compatible.
+- Le terminal ne remplace pas une distribution Linux complète ni Termux.
+
+## Construction de l'APK
+Le workflow GitHub Actions est défini dans `.github/workflows/build.yml`. Il construit l'APK de débogage et publie l'artifact `EditeurCode-apk`.
 
 ## Technologies
 - Kotlin et Android
-- WebView pour l'interface
+- WebView et JavaScript pour l'interface
 - CPython 3.13 via Chaquopy 17.2
-- Gradle 8.7
 - Android Gradle Plugin 8.5.2
+- Gradle 8.7
