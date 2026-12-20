@@ -40,6 +40,12 @@ def _input(prompt=""):
 builtins.input = _input
 
 
+def set_storage_root(root):
+    """Définit un dossier privé et inscriptible pour les bibliothèques utilisateur."""
+    _site(root)
+    return True
+
+
 def _site(root=None):
     global _package_root
     if root:
