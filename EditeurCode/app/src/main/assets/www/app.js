@@ -77,7 +77,7 @@ function renderTree(){
       const n=cleanPath(v);if(item.dir)renameDirectory(item.path,n);else renamePath(item.path,n);
     });
     const remove=document.createElement("button");remove.className="mini-action";remove.innerHTML=icon("trash");remove.setAttribute("aria-label","Supprimer");
-    remove.onclick=()=>confirmAction("Supprimer « "+item.path+" »"+(item.dir+" et son contenu ?" : " ?"),()=>deletePath(item.path,item.dir));
+    remove.onclick=()=>confirmAction("Supprimer « "+item.path+" »"+(item.dir ? " et son contenu ?" : " ?"),()=>deletePath(item.path,item.dir));
     row.append(rename,remove);host.append(row);
   });
 }
