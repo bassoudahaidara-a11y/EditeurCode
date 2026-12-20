@@ -1,23 +1,23 @@
-# EditeurCode 3.1 — éditeur Python pour Android
+# EditeurCode 3.2 — éditeur Python hors ligne
 
-EditeurCode est un éditeur **Python uniquement**. Il écrit, organise, analyse et exporte des fichiers .py. Il ne contient aucun interpréteur, terminal, compilateur ni gestionnaire de paquets.
+EditeurCode est un éditeur **Python uniquement** pour Android. Il permet d'écrire, organiser, analyser et exporter des fichiers .py. Il ne contient aucun interpréteur, terminal, compilateur ni gestionnaire de paquets.
 
-## Les huit améliorations Python
-1. Autocomplétion contextuelle : mots-clés, fonctions intégrées, modules connus, membres de modules, imports et symboles locaux détectés.
-2. Analyse statique : délimiteurs, chaînes, blocs, deux-points, indentation mixte et définitions répétées. C'est un analyseur léger, pas le parseur CPython complet.
-3. Indentation automatique existante et normalisation manuelle de l'indentation.
-4. Navigation vers une ligne, une fonction ou une classe détectée.
-5. Documentation locale rapide sur les mots-clés, fonctions intégrées et modules courants.
-6. Recherche de texte dans tous les fichiers Python du projet.
-7. Formatage prudent : espaces homogènes et suppression des espaces finaux, sans réécrire la structure ; ce n'est pas un remplacement de Black ou Ruff.
-8. Historique local des 20 dernières versions enregistrées par fichier, avec restauration.
+## Renforcements Python 3.2
+1. Coloration améliorée : f-strings, chaînes préfixées, décorateurs, nombres, opérateurs, fonctions, classes et méthodes spéciales.
+2. Complétion contextuelle : mots-clés, fonctions intégrées, modules, membres, méthodes usuelles des listes/dictionnaires/chaînes/ensembles, paramètres et variables locales avec quelques inférences de type.
+3. Analyse statique renforcée : chaînes non terminées, parenthèses, crochets, accolades, deux-points, blocs sans indentation, return/yield hors fonction, break/continue suspects, définitions et imports répétés. Il s'agit d'heuristiques hors ligne, pas du parseur CPython.
+4. Indentation : tabulation, indentation automatique, fermeture des délimiteurs et normalisation prudente des espaces.
+5. Recherche et remplacement dans tous les fichiers .py du projet.
+6. Protection des modifications : sauvegarde automatique, état modifié visible et blocage de navigation si l'écriture échoue.
+7. Documentation locale enrichie : signatures et descriptions de fonctions intégrées, mots-clés et modules connus.
+8. Navigation : structure fonctions/classes, recherche des références d'un identifiant dans le projet, accès direct à une ligne.
 
 ## Utilisation avec Termux
-Exporte un fichier .py vers Documents puis exécute-le dans Termux avec python nom_du_fichier.py. Installe les bibliothèques uniquement dans Termux avec python -m pip install nom_du_paquet.
+Exporte un fichier .py vers Documents puis exécute-le dans Termux avec `python nom_du_fichier.py`. Installe les bibliothèques uniquement dans Termux avec `python -m pip install nom_du_paquet`.
 
-## Architecture et limites
-- Kotlin/Android gère les fichiers et les échanges avec le stockage.
-- WebView locale et moteur JavaScript PythonEditorEngine, sans réseau.
-- Aucun autre langage n'est pris en charge.
-- Les suggestions et diagnostics sont statiques. Ils ne lisent pas les bibliothèques installées dans Termux et ne remplacent pas Pylance, Ruff ou le parseur CPython.
-- Les projets restent dans l'espace privé de l'application jusqu'à leur exportation.
+## Limites assumées
+- Les suggestions, inférences de types et diagnostics sont légers et statiques ; ils ne chargent pas les paquets installés dans Termux.
+- La documentation locale n'embarque pas toute la documentation officielle de Python.
+- Le formatage ne prétend pas remplacer Black, Ruff ou un IDE complet.
+- Les projets restent dans l'espace privé de l'application jusqu'à leur export.
+- Aucun autre langage n'est pris en charge et aucune exécution de code n'est intégrée.
