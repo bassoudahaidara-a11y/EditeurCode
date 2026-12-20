@@ -439,3 +439,20 @@ document.documentElement.dataset.theme=theme;
 document.documentElement.style.setProperty("--font",fontSize+"px");
 try{A.setTheme(theme==="light");}catch(e){}
 refreshProjects();
+
+
+function basicDiagnostics(source){return window.PythonEditorEngine.analyze(source);}
+function findCompletions(){return window.PythonEditorEngine.complete(editor.value,editor.selectionStart);}
+const saveCurrentBase=saveCurrent;
+function historyKey(){return "editeur.history."+project+"."+currentFile;}
+function recordHistory(){if(!project||!currentFile)return;try{let k=historyKey(),a=JSON.parse(localStorage.getItem(k)||"[]"),v=editor.value;if(a.length&&a[a.length-1].value===v)return;a.push({time:Date.now(),value:v});while(a.length>20)a.shift();localStorage.setItem(k,JSON.stringify(a));}catch(e){}}
+saveCurrent=function(){saveCurrentBase();if(!dirty)recordHistory();};
+function gotoLine(n){n=Math.max(1,Math.min(editor.value.split("\n").length,Number(n)||1));let p=editor.value.split("\n").slice(0,n-1).join("\n").length+(n>1?1:0);editor.focus();editor.setSelectionRange(p,p);editor.scrollTop=Math.max(0,(n-2)*parseFloat(getComputedStyle(editor).lineHeight));refreshCursor();}
+function currentWord(){let p=editor.selectionStart,s=editor.value,a=p,b=p;while(a>0&&/[A-Za-z_0-9]/.test(s[a-1]))a--;while(b<s.length&&/[A-Za-z_0-9]/.test(s[b]))b++;return s.slice(a,b);}
+$("toolFormat").onclick=()=>{let before=editor.value,after=window.PythonEditorEngine.formatIndent(before);if(after!==before){editor.value=after;onEditorInput();saveCurrent();setStatus("Indentation normalisée");}else setStatus("Aucune modification nécessaire");};
+$("toolGoTo").onclick=()=>{let defs=window.PythonEditorEngine.definitions(editor.value),opts=defs.map(x=>x.name+" — ligne "+x.line).join("\n"),choice=prompt("Numéro de ligne ou définition à ouvrir :\n"+(opts||"Aucune fonction ou classe détectée."));if(!choice)return;let d=defs.find(x=>x.name===choice.trim()||x.name+" — ligne "+x.line===choice.trim());gotoLine(d?d.line:choice);};
+$("toolDocs").onclick=()=>{let n=currentWord()||prompt("Nom d'une fonction, d'un mot-clé ou d'un module Python :");if(n)alert(window.PythonEditorEngine.documentation(n));};
+$("toolSearch").onclick=()=>{let q=prompt("Texte à rechercher dans le projet Python :");if(!q)return;let hits=[];JSON.parse(A.files(project)||"[]").filter(x=>x.toLowerCase().endsWith(".py")).forEach(path=>{let src=path===currentFile?editor.value:(A.read(project,path)||"");src.split("\n").forEach((line,i)=>{if(line.toLowerCase().includes(q.toLowerCase()))hits.push({path,line:i+1,text:line.trim()});});});if(!hits.length){alert("Aucun résultat.");return;}let choice=prompt(hits.slice(0,40).map((x,i)=>(i+1)+". "+x.path+":"+x.line+" "+x.text).join("\n")+"\n\nNuméro du résultat :");let hit=hits[Number(choice)-1];if(!hit)return;if(hit.path!==currentFile)openFile(hit.path);gotoLine(hit.line);};
+$("toolHistory").onclick=()=>{if(!project||!currentFile)return;let a=[];try{a=JSON.parse(localStorage.getItem(historyKey())||"[]");}catch(e){}if(!a.length){alert("Aucun historique pour ce fichier.");return;}let choice=prompt("Historique (20 versions maximum) :\n"+a.map((x,i)=>(i+1)+". "+new Date(x.time).toLocaleString()).join("\n")+"\n\nNuméro à restaurer :");let item=a[Number(choice)-1];if(!item||!confirm("Restaurer cette ancienne version ?"))return;editor.value=item.value;onEditorInput();saveCurrent();setStatus("Ancienne version restaurée");};
+window.bhRunEditorChecks=()=>window.PythonEditorEngine.analyze(editor.value);
+
